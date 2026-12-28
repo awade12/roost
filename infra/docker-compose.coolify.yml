@@ -1,0 +1,130 @@
+# Roost as a Coolify application (build pack: Docker Compose, base directory: /).
+# Coolify runs compose from the repo root, so build paths here start there, unlike in
+# docker-compose.yml. Its proxy owns 80/443 and HTTPS: give the `caddy` service the domain.
+# Settings come from the application's environment variables. See DEPLOY.md, "On Coolify".
+x-app-env: &app-env
+  NODE_ENV: production
+  PORT: "8787"
+  DATABASE_URL: postgres://${POSTGRES_USER:-roost}:${POSTGRES_PASSWORD:?}@postgres:5432/roost
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: ${CLICKHOUSE_USER:-roost}
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
+  CLICKHOUSE_DB: roost
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:9000}
+  S3_BUCKET: ${S3_BUCKET:-roost}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  AUTH_SECRET: ${AUTH_SECRET:?}
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER:?}
+  EMAIL_FROM: ${EMAIL_FROM:?}
+  SMTP_URL: ${SMTP_URL:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  DASHBOARD_URL: ${DASHBOARD_URL:?}
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-roost}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: roost
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d roost"]
+      interval: 5s
+      retries: 10
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-roost}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
+      CLICKHOUSE_DB: roost
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes: [chdata:/var/lib/clickhouse]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8123/ping"]
+      interval: 5s
+      retries: 20
+  s3:
+    image: rustfs/rustfs:1.0.6
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?}
+    volumes: [s3data:/data]
+  # Applies Postgres and ClickHouse migrations on start (MIGRATE_ON_START), then serves.
+  api:
+    build: { context: ., dockerfile: infra/Dockerfile.api }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      SIGNUP_ALLOWLIST: ${SIGNUP_ALLOWLIST:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      s3: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8787/health"]
+      interval: 5s
+      start_period: 60s
+      retries: 10
+  # WORKER_REPLICAS=0 and BACKUP_REPLICAS=0 keep these two off while testing a copy of a live
+  # server, so alerts and scheduled jobs don't run twice.
+  worker:
+    build: { context: ., dockerfile: infra/Dockerfile.worker }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      s3: { condition: service_started }
+      # The worker's tables come from the API's startup migrations.
+      api: { condition: service_healthy }
+  backup:
+    build: { context: ./infra/backup, dockerfile: Dockerfile.backup }
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-roost}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: roost
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-roost}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
+      CLICKHOUSE_DB: roost
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:9000}
+      S3_BUCKET: ${S3_BUCKET:-roost}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      BACKUP_PREFIX: ${BACKUP_PREFIX:-backups}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+    deploy:
+      replicas: ${BACKUP_REPLICAS:-1}
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      s3: { condition: service_started }
+  caddy:
+    build: { context: ., dockerfile: infra/Dockerfile.caddy }
+    restart: unless-stopped
+    environment:
+      # A port instead of a domain: plain HTTP, Coolify's proxy terminates HTTPS.
+      ROOST_DOMAIN: ":80"
+      # Trust that proxy's X-Forwarded-For, so rate limits still see each player's IP.
+      ROOST_TRUSTED_PROXIES: private_ranges
+    expose: ["80"]
+    depends_on:
+      api: { condition: service_healthy }
+volumes:
+  pgdata:
+  chdata:
+  s3data:

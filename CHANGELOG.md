@@ -10,6 +10,7 @@ Rules: see "Changelog" in `SPEC.md`.
 ## [Unreleased]
 
 ### Added
+- **infra** `infra/docker-compose.coolify.yml` runs Roost as a Coolify application, behind Coolify's own proxy. `WORKER_REPLICAS=0` and `BACKUP_REPLICAS=0` keep those jobs off while testing a copy of a live server. See DEPLOY.md, "On Coolify". ([#12](https://github.com/awade12/roost/pull/12))
 - **api** MCP server at `/mcp` (Streamable HTTP, stateless) for agents such as Claude Code: tools to read the overview, issues (with stack traces and breadcrumbs), bug reports, events, retention, players, flags and AI usage, and to resolve/ignore issues, close reports and change a flag's default. Authenticated with a server key (`Authorization: Bearer` or `X-Roost-Key`), scoped to its environment and its rate limit; player emails are never returned. See README → Agents (MCP).
 - **dashboard** Issue activity shows status changes made over MCP as "An agent (MCP)".
 - **mobile** App icon (the wordmark's joined "oo" as a pair of watching eyes, from the Paper Logo page) for iOS, Android adaptive and monochrome icons, and the splash screen. `pnpm build:ios` / `build:android` now submit the finished build automatically (iOS goes to TestFlight).
