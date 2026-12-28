@@ -227,6 +227,25 @@ nginx add `proxy_set_header X-Forwarded-For $remote_addr;`) and allow large bodi
 debug files: `client_max_body_size 200m;` in nginx). Behind Cloudflare, use **DNS only** for this
 record, or the IP every request carries is Cloudflare's.
 
+## On Coolify
+
+`infra/docker-compose.coolify.yml` runs the same stack as one Coolify application. Coolify's proxy
+handles ports 80 and 443 and the certificate.
+
+1. Create an application from this repository with the **Docker Compose** build pack, base directory
+   `/` and compose location `/infra/docker-compose.coolify.yml`.
+2. Add the environment variables from the table in step 1 above. `ROOST_DOMAIN` isn't used, and
+   `S3_ENDPOINT` defaults to the bundled RustFS. Compose refuses to start if a required one is missing.
+3. Give the `caddy` service your domain, `https://roost.example.com`. No other service needs one.
+4. Deploy. `https://roost.example.com/health` should answer `{"ok":true}`.
+
+`infra/deploy.sh`, with its pre-deploy backup and rollback, isn't used here: Coolify deploys. Take a
+backup yourself before an upgrade that adds migrations.
+
+**Moving a live server to Coolify.** Use the same `AUTH_SECRET`, and set `WORKER_REPLICAS=0` and
+`BACKUP_REPLICAS=0` while both copies run, so alerts aren't sent twice. Once the old server is
+stopped and the final data is restored, remove those two variables and redeploy.
+
 ## Scaling notes
 
 - **API replicas** can scale: `roost up -d --scale api=2`. Caddy finds every `api` container and
