@@ -242,6 +242,15 @@ handles ports 80 and 443 and the certificate.
 `infra/deploy.sh`, with its pre-deploy backup and rollback, isn't used here: Coolify deploys. Take a
 backup yourself before an upgrade that adds migrations.
 
+**Automatic deploys.** Choose your GitHub App as the application's Git source and leave auto-deploy on:
+Coolify then deploys every push to `main`. If you switched an existing application to the GitHub App,
+deploy it once by hand so Coolify links it to the repository.
+
+- Coolify doesn't wait for CI, so merge only when the pull request's checks pass.
+- Each deploy recreates the containers, databases included, so Roost is briefly away.
+- Keep preview deployments off on a public repository: they run a pull request's code with your secrets.
+- Leave `deploy.yml` off (no `DEPLOY_HOST` variable), or it deploys to your old server too.
+
 **Moving a live server to Coolify.** Use the same `AUTH_SECRET`, and set `WORKER_REPLICAS=0` and
 `BACKUP_REPLICAS=0` while both copies run, so alerts aren't sent twice. Once the old server is
 stopped and the final data is restored, remove those two variables and redeploy.
