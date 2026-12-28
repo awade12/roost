@@ -242,6 +242,22 @@ handles ports 80 and 443 and the certificate.
 `infra/deploy.sh`, with its pre-deploy backup and rollback, isn't used here: Coolify deploys. Take a
 backup yourself before an upgrade that adds migrations.
 
+**Automatic deploys.** `.github/workflows/deploy-coolify.yml` asks Coolify to deploy when CI passes on
+`main`, and from the Actions tab. It skips itself until it is set up:
+
+1. In Coolify, create an API token under **Keys & Tokens** with only the **deploy** permission.
+2. In the GitHub repository, add it and the application (its UUID is in the Coolify page address):
+
+   ```bash
+   gh secret set COOLIFY_TOKEN
+   gh variable set COOLIFY_URL --body "https://coolify.example.com"
+   gh variable set COOLIFY_APP_UUID --body "<application uuid>"
+   ```
+
+The workflow finishes once the deploy is queued; Coolify shows whether it worked. Every deploy recreates
+the containers, databases included, so expect Roost to be away for a moment. Leave the
+`DEPLOY_HOST` variable for `deploy.yml` unset, or that workflow deploys to your old server too.
+
 **Moving a live server to Coolify.** Use the same `AUTH_SECRET`, and set `WORKER_REPLICAS=0` and
 `BACKUP_REPLICAS=0` while both copies run, so alerts aren't sent twice. Once the old server is
 stopped and the final data is restored, remove those two variables and redeploy.

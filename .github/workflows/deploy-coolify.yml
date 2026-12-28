@@ -1,0 +1,53 @@
+name: Deploy to Coolify
+
+# Asks Coolify to deploy main once CI passes on it, or on demand from the Actions tab.
+#
+# Setup (DEPLOY.md, "On Coolify"): variables COOLIFY_URL and COOLIFY_APP_UUID, and secret
+# COOLIFY_TOKEN. Without the variables this workflow skips itself, so forks never deploy anywhere.
+# Use this or deploy.yml (SSH to your own server), not both.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: coolify-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      vars.COOLIFY_URL != '' && vars.COOLIFY_APP_UUID != '' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: Ask Coolify to deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+          APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Coolify deploys the tip of main, not a given commit. If main has moved on since this
+          # CI run, that newer commit's own run deploys it once its tests pass.
+          if [ -n "$TESTED" ]; then
+            tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$tip" != "$TESTED" ]; then
+              echo "main is now at $tip; leaving the deploy to that commit's CI run."
+              exit 0
+            fi
+          fi
+          curl --fail-with-body -sS --max-time 60 --proto '=https' \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            "${COOLIFY_URL%/}/api/v1/deploy?uuid=$APP_UUID"
+          echo
+          echo "Deploy queued. Coolify shows its progress and result."
