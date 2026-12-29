@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Button } from "../../../../components/ui/index.ts";
-import { Card } from "../../../../components/ui/index.ts";
-import { EmptyState } from "../../../../components/ui/index.ts";
+import { PageBar } from "../../../../components/page/PageBar.tsx";
+import { Button, Dialog, EmptyState, ErrorNote } from "../../../../components/ui/index.ts";
 import { useCurrentOrg } from "../../api/use-current-org.ts";
 import { useGames } from "../../api/use-games.ts";
 import { CreateGameForm } from "./CreateGameForm.tsx";
@@ -17,39 +16,37 @@ function Games({ orgId, role }: { orgId: string; role: "owner" | "dev" | "viewer
   const games = useGames(orgId);
   const [adding, setAdding] = useState(false);
   const canEdit = role !== "viewer";
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <p className="text-muted">Each game has environments. Put a client key in your game build to send data.</p>
-        {canEdit && games.data && games.data.length > 0 && !adding && (
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            New game
-          </Button>
+  if (games.isPending) return <p className="text-muted">Loading…</p>;
+  if (!games.data) return <ErrorNote error={games.error} onRetry={() => void games.refetch()} />;
+  if (games.data.length === 0) {
+    return (
+      <EmptyState title="No games yet">
+        <p>{canEdit ? "Name your first game to get its keys." : "Ask an owner to create one."}</p>
+        {canEdit && (
+          <div className="mt-4 text-left">
+            <CreateGameForm orgId={orgId} />
+          </div>
         )}
-      </div>
-
-      {adding && (
-        <Card className="p-4">
-          <CreateGameForm orgId={orgId} onDone={() => setAdding(false)} />
-        </Card>
+      </EmptyState>
+    );
+  }
+  return (
+    <>
+      {canEdit && (
+        <PageBar
+          actions={
+            <Button variant="primary" size="bar" onClick={() => setAdding(true)}>
+              New game
+            </Button>
+          }
+        />
       )}
-
-      {games.isPending && <p className="text-muted">Loading games…</p>}
-      {games.isError && <p className="text-danger">{games.error.message}</p>}
-      {games.data?.length === 0 && (
-        <Card>
-          <EmptyState title="No games yet">
-            {canEdit ? "Create your first game to get its keys." : "Ask an owner to create a game."}
-          </EmptyState>
-          {canEdit && (
-            <div className="mx-auto w-full max-w-md px-4 pb-8">
-              <CreateGameForm orgId={orgId} />
-            </div>
-          )}
-        </Card>
-      )}
-      {games.data?.map((game) => <GameCard key={game.id} orgId={orgId} game={game} role={role} />)}
-    </div>
+      <Dialog open={adding} onClose={() => setAdding(false)} title="New game" description="It starts with a production and a development environment, each with its own keys." size="sm">
+        <CreateGameForm orgId={orgId} onDone={() => setAdding(false)} />
+      </Dialog>
+      {games.data.map((game) => (
+        <GameCard key={game.id} orgId={orgId} game={game} role={role} />
+      ))}
+    </>
   );
 }

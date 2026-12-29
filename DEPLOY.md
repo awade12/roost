@@ -67,7 +67,7 @@ minute. `https://roost.example.com/health` should answer `{"ok":true}`.
 1. Open `https://roost.example.com` and enter an email that `SIGNUP_ALLOWLIST` allows.
 2. Enter the 6-digit code from the email. No email? See Troubleshooting.
 3. Name your studio. You're its owner.
-4. Settings → **Games & keys**: create a game. Each game gets environments and keys:
+4. Settings → **Games and keys**: create a game. Each game gets environments and keys:
    **client keys** (`rk_client_…`) go in game builds; **server keys** (`rk_server_…`) are
    for CI and tools only and never ship.
 5. Invite teammates from the Members page; an invite works even if the allowlist wouldn't let

@@ -1,5 +1,5 @@
 import { attachments, environments, games, type Db } from "@roost/db";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Storage } from "../../storage/index.ts";
 
 type NewAttachment = { id: string; environmentId: string; crashId: string; name: string; contentType: string; bytes: Uint8Array };
@@ -20,6 +20,19 @@ export function listAttachments(db: Db, crashId: string) {
     .from(attachments)
     .where(eq(attachments.crashId, crashId))
     .orderBy(asc(attachments.name));
+}
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
+/** The first image attached to each crash or report, for thumbnails in lists. */
+export async function firstImages(db: Db, environmentId: string, ownerIds: string[]): Promise<Map<string, { id: string; contentType: string }>> {
+  if (ownerIds.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([attachments.crashId], { ownerId: attachments.crashId, id: attachments.id, contentType: attachments.contentType })
+    .from(attachments)
+    .where(and(eq(attachments.environmentId, environmentId), inArray(attachments.crashId, ownerIds), inArray(attachments.contentType, IMAGE_TYPES)))
+    .orderBy(attachments.crashId, asc(attachments.name));
+  return new Map(rows.map(({ ownerId, ...image }) => [ownerId, image]));
 }
 
 /** Metadata + bytes for a download, plus the owning org for authorization. */

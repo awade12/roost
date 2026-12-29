@@ -30,7 +30,7 @@ export function CreateOrg() {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <Button variant="primary" className="h-9" disabled={create.isPending || !name.trim()}>
+          <Button variant="primary" size="lg" disabled={create.isPending || !name.trim()}>
             {create.isPending ? "Creating…" : "Create studio"}
           </Button>
           {create.error && <p className="text-xs text-danger">{create.error.message}</p>}

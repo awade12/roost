@@ -80,10 +80,11 @@ describe.skipIf(!ready)("player reports (integration)", () => {
   });
 
   it("lists and shows reports to the studio, with trimmed text and attachments", async () => {
-    const list = await json<{ reports: { id: string; hasEmail: boolean; message: string }[] }>(admin("GET", `/environments/${studio.envId}/reports`));
+    const list = await json<{ reports: { id: string; hasEmail: boolean; message: string; screenshot: { id: string; contentType: string } | null }[] }>(admin("GET", `/environments/${studio.envId}/reports`));
     expect(list.reports).toHaveLength(1);
     expect(list.reports[0]?.hasEmail).toBe(true);
     expect(list.reports[0]?.message).toBe("The bridge on level 4 has no collision");
+    expect(list.reports[0]?.screenshot).toEqual({ id: screenshotId, contentType: "image/png" });
     const detail = await json<{ report: { email: string; tags: Record<string, string>; build: string }; attachments: { id: string }[] }>(admin("GET", `/reports/${reportId}`));
     expect(detail.report.email).toBe("player@example.com");
     expect(detail.report.tags.level).toBe("4");

@@ -1,56 +1,61 @@
 import { useState } from "react";
 import { AreaChart } from "../../components/charts/AreaChart.tsx";
-import { Card, CardHeader } from "../../components/ui/index.ts";
-import { Segmented } from "../../components/ui/index.ts";
-import { formatNumber, formatPercent } from "../../lib/format.ts";
+import { PageBar } from "../../components/page/PageBar.tsx";
+import { ErrorNote, Select } from "../../components/ui/index.ts";
+import { useNavCounts } from "../issues/index.ts";
 import { useEnvironment } from "../studio/index.ts";
 import { useOverview, type OverviewData, type Range } from "./api/use-overview.ts";
+import { CrashList } from "./components/attention/CrashList.tsx";
+import { PlayerWords } from "./components/attention/PlayerWords.tsx";
 import { GetStarted } from "./components/GetStarted.tsx";
-import { MetricCard } from "./components/MetricCard.tsx";
+import { Section } from "./components/Section.tsx";
+import { AiSpend, Stats } from "./components/Stats.tsx";
 import { TopEvents } from "./components/TopEvents.tsx";
+import { Headline } from "./Headline.tsx";
 
-const RANGES = [7, 30, 90].map((d) => ({ value: d as Range, label: `${d}d` }));
+const RANGES = (["7", "30", "90"] as const).map((d) => ({ value: d, label: `Last ${d} days` }));
 
-function Metrics({ data }: { data: OverviewData | undefined }) {
-  const s = data?.hasEvents ? data.summary : undefined;
-  const d1 = data?.hasEvents ? data.d1 : undefined;
+// Two columns that share one grid, so the numbers line up with what's under them.
+const columns = "grid gap-x-14 gap-y-8 min-[1180px]:grid-cols-[minmax(0,1fr)_minmax(0,392px)]";
+
+// Without the second column the four numbers are one group: one row, or two by two.
+const numbers = "grid grid-cols-2 gap-6 min-[1000px]:grid-cols-4 min-[1180px]:grid-cols-[minmax(0,1fr)_minmax(0,392px)] min-[1180px]:gap-x-14";
+
+function PlayersChart({ data }: { data: OverviewData }) {
+  const { release } = data;
   return (
-    <div className="grid grid-cols-4 gap-3">
-      <MetricCard label="Daily active players" value={s && formatNumber(s.players.value)} change={s?.players.change} hint="7-day average" />
-      <MetricCard label="New players / day" value={s && formatNumber(s.newPlayers.value)} change={s?.newPlayers.change} hint="7-day average" />
-      <MetricCard
-        label="D1 retention"
-        value={d1?.rate == null ? undefined : formatPercent(d1.rate)}
-        hint={d1 && d1.cohort > 0 ? `${formatNumber(d1.retained)} of ${formatNumber(d1.cohort)} came back next day` : undefined}
+    <Section title="Players each day">
+      <AreaChart
+        data={data.days.map((d) => ({ day: d.day, value: d.players }))}
+        label="Players each day"
+        partialLast
+        height={236}
+        marker={release ? { day: release.day, label: `${release.build} came out` } : undefined}
       />
-      <MetricCard label="Events / day" value={s && formatNumber(s.events.value)} change={s?.events.change} hint="7-day average" />
-    </div>
+    </Section>
   );
 }
 
-function Charts({ data }: { data: OverviewData }) {
-  const series = (key: "players" | "newPlayers") => data.days.map((d) => ({ day: d.day, value: d[key] }));
-  const note = <span className="text-xs text-muted">UTC days · today so far is dashed</span>;
+function Dashboard({ data, gameId, environmentId }: { data: OverviewData; gameId: string; environmentId: string }) {
+  const counts = useNavCounts(environmentId).data;
   return (
-    <>
-      <Card>
-        <CardHeader title="Daily active players" action={note} />
-        <div className="px-4 pt-4 pb-2">
-          <AreaChart data={series("players")} label="Daily active players" partialLast />
+    <div className="flex max-w-[1440px] flex-col gap-8 px-5 pt-6 md:px-10 pb-12">
+      <Headline data={data} counts={counts} />
+      <div className={numbers}>
+        <Stats data={data} />
+        <AiSpend gameId={gameId} />
+      </div>
+      <div className={`${columns} pt-2`}>
+        <div className="flex min-w-0 flex-col gap-10">
+          <PlayersChart data={data} />
+          <PlayerWords environmentId={environmentId} />
         </div>
-      </Card>
-      <div className="grid grid-cols-5 gap-3">
-        <Card className="col-span-3">
-          <CardHeader title="New players" />
-          <div className="px-4 pt-4 pb-2">
-            <AreaChart data={series("newPlayers")} label="New players" partialLast height={180} />
-          </div>
-        </Card>
-        <div className="col-span-2">
+        <div className="flex min-w-0 flex-col gap-10">
+          <CrashList environmentId={environmentId} />
           <TopEvents events={data.topEvents} />
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -59,16 +64,33 @@ export function OverviewPage() {
   const { games, selected } = useEnvironment();
   const overview = useOverview(selected?.env.id ?? null, days);
   const data = overview.data;
+  const loading = games.isPending || (selected !== null && overview.isPending);
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-6">
-      <div className="flex items-center justify-end">
-        <Segmented label="Date range" options={RANGES} value={days} onChange={setDays} />
-      </div>
-      {overview.isError && <p className="text-danger">{overview.error.message}</p>}
-      <Metrics data={data} />
-      {(games.isPending || (selected && overview.isPending)) && <p className="text-muted">Loading…</p>}
-      {data?.hasEvents ? <Charts data={data} /> : (!selected || data) && <GetStarted gameId={selected?.game.id} />}
-    </div>
+    <>
+      {data?.hasEvents && (
+        <PageBar
+          actions={
+            <Select
+              quiet
+              aria-label="Date range"
+              align="end"
+              value={RANGES.find((r) => r.value === String(days))?.value ?? "30"}
+              options={RANGES}
+              // The options are exactly the Range values, as text.
+              onChange={(value) => setDays(Number(value) as Range)}
+            />
+          }
+        />
+      )}
+      {loading && <p className="px-5 py-6 text-muted md:px-10">Loading…</p>}
+      {overview.isError && <ErrorNote error={overview.error} onRetry={() => void overview.refetch()} className="px-5 pt-6 md:px-10" />}
+      {selected && data?.hasEvents && <Dashboard data={data} gameId={selected.game.id} environmentId={selected.env.id} />}
+      {!loading && !overview.isError && !data?.hasEvents && (
+        <div className="max-w-4xl px-5 py-6 md:px-10">
+          <GetStarted gameId={selected?.game.id} />
+        </div>
+      )}
+    </>
   );
 }

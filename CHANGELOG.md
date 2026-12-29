@@ -10,6 +10,7 @@ Rules: see "Changelog" in `SPEC.md`.
 ## [Unreleased]
 
 ### Added
+- **api** `GET /admin/environments/:environmentId/overview` returns `release` (the newest build and the day it was first seen, or null), and the reports list returns each report's `deviceModel` and first `screenshot`.
 - **infra** `infra/docker-compose.coolify.yml` runs Roost as a Coolify application, behind Coolify's own proxy. `WORKER_REPLICAS=0` and `BACKUP_REPLICAS=0` keep those jobs off while testing a copy of a live server. See DEPLOY.md, "On Coolify". ([#12](https://github.com/awade12/roost/pull/12))
 - **api** MCP server at `/mcp` (Streamable HTTP, stateless) for agents such as Claude Code: tools to read the overview, issues (with stack traces and breadcrumbs), bug reports, events, retention, players, flags and AI usage, and to resolve/ignore issues, close reports and change a flag's default. Authenticated with a server key (`Authorization: Bearer` or `X-Roost-Key`), scoped to its environment and its rate limit; player emails are never returned. See README → Agents (MCP).
 - **dashboard** Issue activity shows status changes made over MCP as "An agent (MCP)".
@@ -109,6 +110,18 @@ Rules: see "Changelog" in `SPEC.md`.
 - **docs** Product spec (`SPEC.md`): modules, project structure, code rules, changelog rules.
 
 ### Changed
+- **dashboard** New look: darker and quieter, with a sidebar you can collapse. Environments are now picked in the game menu, and Funnels and OTA updates leave the sidebar until they exist.
+- **dashboard** The Overview opens with how many people play and what needs attention, then the players chart (marked where the newest version came out), the issues to look at, and what players wrote.
+- **dashboard** The Issues list groups open issues into Came back, New this week and Still happening. "New" now means first seen in the last 7 days (was 1 day), the same as the sidebar count. Resolved is now called Fixed.
+- **dashboard** Pages scroll under the top bar, which blurs what is behind it.
+- **dashboard** Works on phones and narrow windows: the sidebar opens as a menu over the page, and no page scrolls sideways.
+- **dashboard** Player reports, Events, Retention, Look up a player, Config and flags, AI, Alerts and Settings have the new look too. Each page's name shows once, in the top bar, with its main button beside it.
+- **dashboard** Events are grouped by day with the exact time (UTC), platform and version of each. Player reports are grouped by day and marked by kind.
+- **dashboard** Look up a player, Config and flags and AI are tables with named columns. A flag shows what everyone gets first, then who gets something else.
+- **dashboard** A player's activity is drawn as a bar for each day, and retention leaves out columns nobody has reached yet.
+- **dashboard** Settings use the whole window: what a group is for on the left, its settings on the right.
+- **dashboard** Alerts are written as sentences, e.g. "The first time a crash shows up in production, tells #crashes", and an alert that wasn't delivered says why.
+- **dashboard** An issue's page shows what the player did before the crash first, then where in the code it happened, and names issues by function, e.g. "TypeError in loadInventory".
 - **api** Rate limits (sign-in codes, invites, per-key requests per minute) are counted in Postgres instead of each API process's memory, so every replica shares the same limits. Counters live in a small unlogged table that the worker prunes hourly; only hashes of the keys are stored.
 - **infra** Production compose points the API and worker at the bundled Postgres and ClickHouse itself and sets `NODE_ENV=production` and port 8787, so `.env` only needs the passwords. Run it as `docker compose --env-file .env -f infra/docker-compose.yml …` from the repo root. The worker now waits until the API is healthy (migrations done).
 - **api** Debug-file uploads use the same server-key check as the management API (same error).
@@ -116,6 +129,11 @@ Rules: see "Changelog" in `SPEC.md`.
 - **api** The `/v1` rate limit is now per key and set per game (default 120 a minute, as before) instead of fixed. Key lookups are cached for 30 seconds; revoking a key still takes effect at once on the same server.
 
 ### Fixed
+- **dashboard** Switching games no longer shows the last game's numbers while the new ones load, or leaves you on the last game's issue, report or player. Opening a link to another game's issue switches to that game.
+- **dashboard** Clicking the name of a field with several choices, such as Environment, no longer presses the first choice.
+- **dashboard** The Events page no longer crashes with "Invalid time value" when you pick the last 7 or 30 days.
+- **dashboard** Pages that fail to load say why in plain words, with a Try again button, and a failed assignment or label change no longer fails silently.
+- **dashboard** The sidebar counts update right away when you fix, ignore or reopen an issue or close a player report, and so do the issue's notes.
 - **mobile** EAS release builds no longer fail with `Cannot read properties of undefined (reading 'transformFile')`: Babel presets are hoisted so Metro finds them on Node 22, and CI now bundles the app the same way on every PR.
 - **api** Errors thrown by Hono's own middleware (such as the CSRF check) now return their real 4xx status in the usual `{ "error": … }` shape instead of a 500.
 - **dashboard** The Expo setup guide (`ROOST.md`) made the player id with `crypto.randomUUID()`, which Hermes doesn't have; it now uses the SDK's `uuid()`. Guides also say to log Roost start-up errors in dev rather than swallow them, and give a `curl` check that tells a bad key or server apart from an app problem.

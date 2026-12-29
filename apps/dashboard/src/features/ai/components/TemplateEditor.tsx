@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, ConfirmDialog, Dialog, Field, Input, Textarea } from "../../../components/ui/index.ts";
+import { Button, ConfirmDialog, Dialog, ErrorNote, Field, Input, Textarea } from "../../../components/ui/index.ts";
 import type { AiTemplate } from "../api/use-ai.ts";
 import { useDeleteTemplate, useSaveTemplate, type TemplateForm } from "../api/use-ai-mutations.ts";
 
@@ -13,7 +13,7 @@ function Footer({ template, pending, onDelete, onClose }: { template: AiTemplate
   return (
     <>
       {template && (
-        <Button type="button" variant="ghost" className="mr-auto hover:text-danger" onClick={onDelete}>
+        <Button type="button" variant="quietDanger" className="mr-auto" onClick={onDelete}>
           Delete
         </Button>
       )}
@@ -31,7 +31,7 @@ type SetField = <K extends keyof TemplateForm>(key: K, value: TemplateForm[K]) =
 
 function Tuning({ form, set }: { form: TemplateForm; set: SetField }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
       <Field label="Max output tokens">
         <Input type="number" min={1} max={4000} required value={form.maxTokens} onChange={(e) => set("maxTokens", Number(e.target.value))} />
       </Field>
@@ -51,6 +51,7 @@ export function TemplateEditor({ gameId, template, onClose }: Props) {
   const remove = useDeleteTemplate(gameId);
   const set: SetField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const vars = [...new Set([...form.userTemplate.matchAll(PLACEHOLDER)].map((m) => m[1]))];
+  const error = save.error ?? remove.error;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const fallbackModels = fallbacks.split(",").map((s) => s.trim()).filter(Boolean);
@@ -62,12 +63,12 @@ export function TemplateEditor({ gameId, template, onClose }: Props) {
       open
       size="lg"
       onClose={onClose}
-      title={template ? `Edit ${template.name}` : "New prompt template"}
+      title={template ? `Edit ${template.name}` : "New prompt"}
       description={template ? `Version ${template.version}. Saving creates version ${template.version + 1}.` : "Games call it by name with variables; the prompt stays on the server."}
       footer={<Footer template={template} pending={save.isPending} onDelete={() => setConfirmDelete(true)} onClose={onClose} />}
     >
       <form id={FORM_ID} onSubmit={submit} className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
           <Field label="Name" hint="What the game calls, e.g. coach_chat">
             <Input mono required pattern="[a-z][a-z0-9_]*" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
@@ -85,13 +86,13 @@ export function TemplateEditor({ gameId, template, onClose }: Props) {
           <Textarea mono required value={form.userTemplate} onChange={(e) => set("userTemplate", e.target.value)} />
         </Field>
         <Tuning form={form} set={set} />
-        {(save.error ?? remove.error) && <p className="text-xs text-danger">{(save.error ?? remove.error)?.message}</p>}
+        {error && <ErrorNote error={error} />}
       </form>
       <ConfirmDialog
         open={confirmDelete}
-        title={`Delete ${template?.name ?? "template"}?`}
-        description='Games calling it will get "not found" until a template with this name exists again.'
-        confirmLabel="Delete template"
+        title={`Delete ${template?.name ?? "prompt"}?`}
+        description='Games that ask for it get "not found" until a prompt with this name exists again.'
+        confirmLabel="Delete prompt"
         tone="danger"
         pending={remove.isPending}
         onCancel={() => setConfirmDelete(false)}

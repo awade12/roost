@@ -23,13 +23,13 @@ export function SetupPreview({ files }: { files: SetupFile[] }) {
         <Segmented label="File" options={files.map((f) => ({ value: f.name, label: f.name }))} value={file.name} onChange={setShown} />
         <span className="ml-auto flex gap-1.5">
           <CopyButton text={file.content} label={`Copy ${file.name}`} />
-          <Button className="h-7 px-2" onClick={() => download(file)}>
+          <Button size="sm" onClick={() => download(file)}>
             Download
           </Button>
         </span>
       </div>
       <pre className="max-h-80 overflow-auto rounded-md border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">{file.content}</pre>
-      <div className="flex items-center justify-between gap-3 text-xs text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-muted">
         <span>Easiest: paste both files into your coding agent (Claude Code, Cursor…) as one message.</span>
         <CopyButton text={asPrompt(files)} label="Copy for an agent" />
       </div>

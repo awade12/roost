@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { tint } from "../../components/ui/index.ts";
 import { cn } from "../../lib/cn.ts";
 import {
   selectEnvironment,
@@ -9,7 +10,6 @@ import {
 } from "../../features/studio/index.ts";
 
 const ENV_ORDER = ["production", "staging", "development"];
-const SHORT: Record<string, string> = { production: "prod", development: "dev" };
 const rank = (e: Environment) =>
   ENV_ORDER.includes(e.name) ? ENV_ORDER.indexOf(e.name) : ENV_ORDER.length;
 const initials = (name: string) =>
@@ -20,9 +20,14 @@ const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-function Tile({ name }: { name: string }) {
+function Tile({ name, small }: { name: string; small?: boolean }) {
   return (
-    <span className="flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-fg text-[10px] font-bold text-bg">
+    <span
+      aria-hidden
+      className={cn("flex shrink-0 items-center justify-center font-semibold text-white", small ? "size-5 rounded-[5px] text-[9px]" : "size-7 rounded-[7px] text-[11px]")}
+      // The color depends on the game's name, so it can't be a static class.
+      style={{ backgroundColor: tint(name) }}
+    >
       {initials(name)}
     </span>
   );
@@ -45,91 +50,64 @@ const Chevron = () => (
   </svg>
 );
 
+const Check = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3.5 8.5l3 3 6-7" />
+  </svg>
+);
+
 /** Switching game lands on its production environment, the one people look at most. */
 function pickGame(game: Game) {
   const env = [...game.environments].sort((a, b) => rank(a) - rank(b))[0];
   if (env) selectEnvironment(env.id);
 }
 
-function GameMenu({
-  games,
-  current,
-  onClose,
-}: {
-  games: Game[];
-  current: string;
-  onClose: () => void;
-}) {
+const option =
+  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left outline-none hover:bg-hover focus-visible:bg-hover aria-selected:font-medium";
+
+const DETAIL_SECTIONS = ["/issues", "/reports", "/players"] as const;
+
+type MenuProps = { games: Game[]; selected: { game: Game; env: Environment }; onClose: () => void };
+
+function GameMenu({ games, selected, onClose }: MenuProps) {
+  const envs = [...selected.game.environments].sort((a, b) => rank(a) - rank(b));
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const choose = (action: () => void) => () => {
+    // One issue, report or player belongs to the game you're leaving: go up to its list first.
+    const section = DETAIL_SECTIONS.find((to) => pathname.startsWith(`${to}/`));
+    if (section) void navigate({ to: section });
+    action();
+    onClose();
+  };
   return (
-    <div
-      role="listbox"
-      aria-label="Games"
-      className="absolute inset-x-0 top-9 z-20 flex flex-col gap-px rounded-md border border-border bg-panel p-1 shadow-xl shadow-black/40"
-    >
-      {games.map((g) => (
-        <button
-          key={g.id}
-          type="button"
-          role="option"
-          aria-selected={g.id === current}
-          onClick={() => {
-            pickGame(g);
-            onClose();
-          }}
-          className={cn(
-            "flex h-8 items-center gap-2.5 rounded px-2 text-left text-[13px] hover:bg-hover",
-            g.id === current && "bg-hover font-medium",
-          )}
-        >
-          <Tile name={g.name} />
-          <span className="truncate">{g.name}</span>
-        </button>
-      ))}
-      <Link
-        to="/settings/games"
-        onClick={onClose}
-        className="mt-1 border-t border-border px-2 pt-2 pb-1 text-xs text-muted hover:text-fg"
-      >
+    <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg border border-edge bg-raised p-1 shadow-xl shadow-black/40">
+      <div role="listbox" aria-label="Games" className="max-h-72 overflow-y-auto">
+        {games.map((g) => (
+          <button key={g.id} type="button" role="option" aria-selected={g.id === selected.game.id} onClick={choose(() => pickGame(g))} className={option}>
+            <Tile name={g.name} small />
+            <span className="min-w-0 flex-1 truncate">{g.name}</span>
+            {g.id === selected.game.id && <Check />}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 border-t border-border px-2 pt-2.5 pb-1 text-xs text-dim">Show data from</p>
+      <div role="listbox" aria-label="Environment">
+        {envs.map((e) => (
+          <button key={e.id} type="button" role="option" aria-selected={e.id === selected.env.id} onClick={choose(() => selectEnvironment(e.id))} className={option}>
+            <span className="min-w-0 flex-1 truncate capitalize">{e.name}</span>
+            {e.id === selected.env.id && <Check />}
+          </button>
+        ))}
+      </div>
+      <Link to="/settings/games" onClick={onClose} className="mt-1 block border-t border-border px-2 pt-2 pb-1.5 text-muted hover:text-fg">
         Manage games
       </Link>
     </div>
   );
 }
 
-function EnvTabs({ envs, current }: { envs: Environment[]; current: string }) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Environment"
-      className="flex gap-0.5 rounded-[7px] border border-border bg-bg p-0.5"
-    >
-      {envs.map((e) => (
-        <button
-          key={e.id}
-          type="button"
-          role="radio"
-          aria-checked={e.id === current}
-          title={e.name}
-          onClick={() => selectEnvironment(e.id)}
-          className={cn(
-            "flex h-6 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-1 text-xs",
-            e.id === current ? "bg-hover text-fg" : "text-muted hover:text-fg",
-          )}
-        >
-          <span
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              e.name === "production" ? "bg-ok" : "bg-faint",
-            )}
-          />
-          <span className="truncate">{SHORT[e.name] ?? e.name}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Which game and environment every page shows: a game menu, then environment tabs. */
+/** Which game and environment every page shows: one menu for both. */
 export function GameSwitcher() {
   const { games, selected } = useEnvironment();
   const [open, setOpen] = useState(false);
@@ -146,29 +124,24 @@ export function GameSwitcher() {
     };
   }, [open]);
   if (!games.data || !selected) return null;
-  const envs = [...selected.game.environments].sort((a, b) => rank(a) - rank(b));
 
   return (
-    <div className="flex flex-col gap-2">
-      <div ref={ref} className="relative">
-        <button
-          type="button"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          className="flex h-8 w-full items-center gap-2.5 rounded-md bg-hover px-2 text-left transition-colors hover:bg-border"
-        >
-          <Tile name={selected.game.name} />
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-            {selected.game.name}
-          </span>
-          <Chevron />
-        </button>
-        {open && (
-          <GameMenu games={games.data} current={selected.game.id} onClose={() => setOpen(false)} />
-        )}
-      </div>
-      <EnvTabs envs={envs} current={selected.env.id} />
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1 text-left outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-muted/60"
+      >
+        <Tile name={selected.game.name} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium">{selected.game.name}</span>
+          <span className="truncate text-xs leading-4 text-dim capitalize">{selected.env.name}</span>
+        </span>
+        <Chevron />
+      </button>
+      {open && <GameMenu games={games.data} selected={selected} onClose={() => setOpen(false)} />}
     </div>
   );
 }

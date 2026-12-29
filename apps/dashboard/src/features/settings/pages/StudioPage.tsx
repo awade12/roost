@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Button, Input } from "../../../components/ui/index.ts";
+import { Button, ErrorNote, Input, SettingRow, SettingsGroup } from "../../../components/ui/index.ts";
+import { formatCount } from "../../../lib/format.ts";
 import { useCurrentOrg, useGames } from "../../studio/index.ts";
 import { useRenameStudio } from "../api/use-studio-settings.ts";
-import { Row, Section } from "../components/SettingsSection.tsx";
 
 export function StudioPage() {
   const org = useCurrentOrg();
@@ -19,29 +19,41 @@ function Studio({ orgId, name: saved, isOwner }: { orgId: string; name: string; 
     e.preventDefault();
     rename.mutate(name.trim());
   };
-
   return (
-    <div className="flex flex-col gap-5">
-      <Section title="Studio">
+    <>
+      <SettingsGroup title="Studio">
         <form onSubmit={submit}>
-          <Row label="Name" description="Shown in the sidebar and in alert emails.">
-            <Input className="w-64" value={name} disabled={!isOwner} onChange={(e) => setName(e.target.value)} />
+          <SettingRow label="Name" description="Shown in invites and alert emails.">
+            <Input className="w-56" aria-label="Studio name" value={name} disabled={!isOwner} onChange={(e) => setName(e.target.value)} />
             {isOwner && <Button disabled={!name.trim() || name.trim() === saved || rename.isPending}>{rename.isPending ? "Saving…" : "Rename"}</Button>}
-          </Row>
-          {rename.error && <p className="px-4 pb-3 text-xs text-danger">{rename.error.message}</p>}
+          </SettingRow>
+          {rename.error && <ErrorNote error={rename.error} className="px-4 pb-3" />}
         </form>
-      </Section>
-      <Section title="Games" description="Each game has its own API switches, issue grouping and AI limits.">
+      </SettingsGroup>
+      <SettingsGroup title="Games" description="Each has its own switches, issue settings and AI limits.">
         {games.isPending && <p className="px-4 py-3 text-muted">Loading…</p>}
-        {games.isError && <p className="px-4 py-3 text-danger">{games.error.message}</p>}
-        {games.data?.length === 0 && <p className="px-4 py-3 text-muted">No games yet. Create one under Games & keys.</p>}
+        {games.isError && <ErrorNote error={games.error} onRetry={() => void games.refetch()} className="px-4 py-3" />}
+        {games.data?.length === 0 && (
+          <p className="px-4 py-3 text-muted">
+            No games yet.{" "}
+            <Link to="/settings/games" className="font-medium text-soft hover:text-fg">
+              Create one
+            </Link>
+          </p>
+        )}
         {games.data?.map((game) => (
-          <Link key={game.id} to="/settings/games/$gameId" params={{ gameId: game.id }} className="flex h-11 items-center justify-between px-4 hover:bg-hover">
-            <span className="font-medium">{game.name}</span>
-            <span className="text-xs text-muted">{game.environments.length} environments →</span>
+          <Link
+            key={game.id}
+            to="/settings/games/$gameId"
+            params={{ gameId: game.id }}
+            className="flex h-11 items-center justify-between gap-4 px-4 outline-none first:rounded-t-[9px] last:rounded-b-[9px] hover:bg-hover focus-visible:bg-hover"
+          >
+            <span className="truncate font-medium">{game.name}</span>
+            <span className="shrink-0 text-muted">{formatCount(game.environments.length, "environment")}</span>
           </Link>
         ))}
-      </Section>
-    </div>
+      </SettingsGroup>
+      <p className="text-muted">Email and who may sign up are set on the server itself, in its environment.</p>
+    </>
   );
 }

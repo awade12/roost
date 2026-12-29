@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, Card, ConfirmDialog } from "../../../../components/ui/index.ts";
+import { Button, ConfirmDialog, ErrorNote, SettingsGroup } from "../../../../components/ui/index.ts";
+import { formatAgo } from "../../../../lib/format.ts";
 import type { Environment, Game } from "../../api/use-games.ts";
 import { useCreateKey, useRevokeKey } from "../../api/use-studio-mutations.ts";
 import { NewKeyDialog } from "./NewKeyDialog.tsx";
@@ -15,17 +16,15 @@ type KeyInfo = Environment["keys"][number];
 
 function KeyRow({ keyInfo, canRevoke, onRevoke }: { keyInfo: KeyInfo; canRevoke: boolean; onRevoke: () => void }) {
   return (
-    <li className="flex h-9 items-center gap-3 px-4 hover:bg-hover">
-      <span className="w-14 shrink-0 text-xs text-muted">{keyInfo.kind}</span>
-      <code className="flex-1 font-mono text-xs">{keyInfo.prefix}…</code>
-      <span className="w-24 shrink-0 text-right text-xs text-muted">{new Date(keyInfo.createdAt).toLocaleDateString()}</span>
-      <span className="w-16 shrink-0 text-right">
-        {canRevoke && (
-          <button className="text-xs text-muted hover:text-danger" onClick={onRevoke}>
-            Revoke
-          </button>
-        )}
-      </span>
+    <li className="flex h-9 items-center gap-3">
+      <span className="w-12 shrink-0 text-muted">{keyInfo.kind === "client" ? "Client" : "Server"}</span>
+      <code className="min-w-0 flex-1 truncate font-mono text-xs">{keyInfo.prefix}…</code>
+      <span className="shrink-0 text-dim max-sm:hidden">Made {formatAgo(keyInfo.createdAt)}</span>
+      {canRevoke && (
+        <Button variant="quietDanger" size="sm" className="-mr-2" onClick={onRevoke}>
+          Revoke
+        </Button>
+      )}
     </li>
   );
 }
@@ -39,35 +38,32 @@ function EnvironmentKeys({ orgId, env, role, onCreated }: { orgId: string; env: 
   const error = createKey.error ?? revoke.error;
 
   return (
-    <div className="flex flex-col border-t border-border">
-      <div className="flex h-10 items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <span className={`size-1.5 rounded-full ${env.name === "production" ? "bg-ok" : "bg-faint"}`} />
-          <span className="font-medium">{env.name}</span>
-        </div>
+    <div className="flex flex-col gap-1 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="font-medium">{env.name}</h3>
         {role !== "viewer" && (
-          <div className="flex gap-1.5">
-            <Button variant="ghost" className="h-7 px-2" disabled={createKey.isPending} onClick={() => make("client")}>
-              + Client key
+          <div className="-mr-2 flex max-sm:-ml-2">
+            <Button variant="ghost" size="sm" disabled={createKey.isPending} onClick={() => make("client")}>
+              New client key
             </Button>
             {role === "owner" && (
-              <Button variant="ghost" className="h-7 px-2" disabled={createKey.isPending} onClick={() => make("server")}>
-                + Server key
+              <Button variant="ghost" size="sm" disabled={createKey.isPending} onClick={() => make("server")}>
+                New server key
               </Button>
             )}
           </div>
         )}
       </div>
       {env.keys.length === 0 ? (
-        <p className="px-4 pb-3 text-muted">No keys yet. Games need a client key to send events.</p>
+        <p className="text-muted">No keys yet. The game needs a client key to send anything.</p>
       ) : (
-        <ul className="flex flex-col pb-1">
+        <ul>
           {env.keys.map((key) => (
             <KeyRow key={key.id} keyInfo={key} canRevoke={role !== "viewer"} onRevoke={() => setRevoking(key)} />
           ))}
         </ul>
       )}
-      {error && <p className="px-4 pb-3 text-xs text-danger">{error.message}</p>}
+      {error && <ErrorNote error={error} />}
       <ConfirmDialog
         open={revoking !== null}
         title="Revoke this key?"
@@ -81,32 +77,36 @@ function EnvironmentKeys({ orgId, env, role, onCreated }: { orgId: string; env: 
         tone="danger"
         pending={revoke.isPending}
         onCancel={() => setRevoking(null)}
-        onConfirm={() => revoking && revoke.mutate(revoking.id, { onSuccess: () => setRevoking(null) })}
+        onConfirm={() => revoking && revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) })}
       />
     </div>
   );
 }
 
+const action = "flex h-7 items-center rounded-md px-2 font-medium text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-muted/60";
+
 export function GameCard({ orgId, game, role }: { orgId: string; game: Game; role: Role }) {
   const [newKey, setNewKey] = useState<NewKey | null>(null);
   return (
-    <Card>
-      <header className="flex h-11 items-center gap-2 px-4">
-        <h2 className="text-sm font-medium">{game.name}</h2>
-        <span className="flex-1 font-mono text-xs text-muted">{game.slug}</span>
-        <Link to="/settings/games/$gameId" params={{ gameId: game.id }} search={{ setup: true }} className="text-xs text-fg hover:underline">
-          Set up in your game
-        </Link>
-        <Link to="/settings/games/$gameId" params={{ gameId: game.id }} className="text-xs text-muted hover:text-fg">
-          Settings →
-        </Link>
-      </header>
+    <SettingsGroup
+      title={game.name}
+      action={
+        <div className="-mr-2 flex max-sm:-ml-2 min-[1180px]:mr-0 min-[1180px]:-ml-2">
+          <Link to="/settings/games/$gameId" params={{ gameId: game.id }} search={{ setup: true }} className={action}>
+            Set up in your game
+          </Link>
+          <Link to="/settings/games/$gameId" params={{ gameId: game.id }} className={action}>
+            Settings
+          </Link>
+        </div>
+      }
+    >
       {[...game.environments]
         .sort((a, b) => envOrder(a) - envOrder(b))
         .map((env) => (
           <EnvironmentKeys key={env.id} orgId={orgId} env={env} role={role} onCreated={setNewKey} />
         ))}
       {newKey && <NewKeyDialog rawKey={newKey.raw} kind={newKey.kind} onClose={() => setNewKey(null)} />}
-    </Card>
+    </SettingsGroup>
   );
 }

@@ -37,8 +37,8 @@ export function useSetIssueStatus() {
       if (!res.ok) throw await apiError(res);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["issues"] });
-      void queryClient.invalidateQueries({ queryKey: ["issue"] });
+      // Also the notes on the issue page and the sidebar count, which both show status changes.
+      for (const key of ["issues", "issue", "activity", "nav-counts"]) void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 }

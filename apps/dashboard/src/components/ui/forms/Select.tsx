@@ -11,7 +11,9 @@ type Props<T extends string> = {
   placeholder?: string;
   "aria-label"?: string;
   size?: "sm" | "md";
-  /** Which edge the menu lines up with. */
+  /** No box: reads as plain text until hovered. For page headers and property lists. */
+  quiet?: boolean;
+  /** Which edge the menu lines up with. By default, the one that leaves it room. */
   align?: "start" | "end";
   disabled?: boolean;
   className?: string;
@@ -69,7 +71,7 @@ function OptionList<T extends string>({ listRef, id, options, value, active, ali
       tabIndex={-1}
       aria-activedescendant={`${id}-${active}`}
       onKeyDown={onKey}
-      className={cn("absolute z-50 mt-1 max-h-72 min-w-full overflow-y-auto rounded-lg border border-border bg-panel p-1 shadow-xl shadow-black/40 outline-none", align === "end" ? "right-0" : "left-0")}
+      className={cn("absolute z-50 mt-1 max-h-72 max-w-[min(420px,calc(100vw-48px))] min-w-full overflow-y-auto rounded-lg border border-edge bg-raised p-1 shadow-xl shadow-black/40 outline-none", align === "end" ? "right-0" : "left-0")}
     >
       {options.map((o, i) => (
         <li key={o.value} role="presentation">
@@ -83,8 +85,8 @@ function OptionList<T extends string>({ listRef, id, options, value, active, ali
             className={cn("flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-[13px] whitespace-nowrap", i === active && "bg-hover")}
           >
             <span className="w-3.5 shrink-0 text-fg">{o.value === value && <Check />}</span>
-            <span className="flex-1">{o.label}</span>
-            {o.hint && <span className="text-xs text-muted">{o.hint}</span>}
+            <span className="min-w-0 flex-1 truncate">{o.label}</span>
+            {o.hint && <span className="shrink-0 text-xs text-muted">{o.hint}</span>}
           </div>
         </li>
       ))}
@@ -120,10 +122,11 @@ function usePopup({ open, active, id, root, list, dismiss }: PopupArgs) {
 }
 
 /** Custom dropdown (ARIA listbox). Replaces native <select> so it matches the rest of the UI. */
-export function Select<T extends string>({ value, onChange, options, placeholder = "Select…", size = "md", align = "start", disabled, className, ...aria }: Props<T>) {
+export function Select<T extends string>({ value, onChange, options, placeholder = "Select…", size = "md", quiet, align, disabled, className, ...aria }: Props<T>) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [edge, setEdge] = useState<"start" | "end">("start");
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -131,6 +134,8 @@ export function Select<T extends string>({ value, onChange, options, placeholder
 
   const show = () => {
     setActive(Math.max(options.findIndex((o) => o.value === value), 0));
+    const box = root.current?.getBoundingClientRect();
+    setEdge(align ?? (box && box.left > window.innerWidth / 2 ? "end" : "start"));
     setOpen(true);
   };
   const close = () => {
@@ -162,7 +167,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
           e.preventDefault();
           show();
         }}
-        className={cn(fieldFrame, size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3", "flex w-full items-center justify-between gap-2 text-left outline-none focus-visible:border-muted")}
+        className={cn(quiet ? "h-7 rounded-md px-2 font-medium text-soft transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-muted/60" : cn(fieldFrame, "focus-visible:border-muted", size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3"), "flex w-full items-center justify-between gap-2 text-left outline-none")}
       >
         <span className={cn("truncate", !selected && "text-faint")}>{selected?.label ?? placeholder}</span>
         <span className="shrink-0 text-muted">
@@ -170,7 +175,7 @@ export function Select<T extends string>({ value, onChange, options, placeholder
         </span>
       </button>
       {open && (
-        <OptionList listRef={list} id={id} options={options} value={value} active={active} align={align} onKey={onListKey} onHover={setActive} onChoose={choose} />
+        <OptionList listRef={list} id={id} options={options} value={value} active={active} align={edge} onKey={onListKey} onHover={setActive} onChoose={choose} />
       )}
     </div>
   );

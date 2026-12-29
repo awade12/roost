@@ -1,37 +1,30 @@
 import { Link } from "@tanstack/react-router";
-import { formatAgo } from "../../../lib/format.ts";
+import { cn } from "../../../lib/cn.ts";
+import { formatAgo, formatCount } from "../../../lib/format.ts";
 import type { AlertFiring } from "../api/use-alerts.ts";
 
-/** Latest alerts sent, with delivery problems up front so a broken webhook gets noticed. */
+/** Latest alerts sent. A channel that didn't answer is said in words, so a broken webhook gets noticed. */
 export function AlertHistory({ history }: { history: AlertFiring[] }) {
-  if (history.length === 0) return <p className="px-4 py-4 text-muted">No alerts sent yet.</p>;
+  if (history.length === 0) return <p className="px-5 py-4 text-muted">Nothing sent yet.</p>;
   return (
-    <ul className="divide-y divide-border">
-      {history.map((f) => (
-        <li key={f.id} className="flex h-11 items-center gap-3 px-4">
-          <span
-            className={`size-1.5 shrink-0 rounded-full ${f.error ? "bg-danger" : "bg-ok"}`}
-            aria-label={f.error ? "Failed" : "Delivered"}
-          />
-          <Link
-            to="/issues/$issueId"
-            params={{ issueId: f.issueId }}
-            className="min-w-0 flex-1 truncate hover:underline"
-          >
-            <span className="font-mono text-xs text-muted">#{f.issueNumber}</span> {f.issueType}:{" "}
-            {f.issueMessage}
-          </Link>
-          <span className="hidden w-40 truncate text-xs text-muted md:inline">{f.ruleName}</span>
-          {f.error ? (
-            <span className="w-48 truncate text-xs text-danger">{f.error}</span>
-          ) : (
-            <span className="w-48 text-xs text-muted">Sent to {f.delivered}</span>
-          )}
-          <span className="w-20 shrink-0 text-right text-xs text-muted">
-            {formatAgo(f.firedAt)}
-          </span>
-        </li>
-      ))}
+    <ul>
+      {history.map((f) => {
+        const result = f.error ? `Not delivered: ${f.error}` : `Sent to ${formatCount(f.delivered, "channel")}`;
+        return (
+          <li key={f.id} className="border-b border-border">
+            <Link to="/issues/$issueId" params={{ issueId: f.issueId }} className="flex gap-3 px-5 py-2.5 outline-none hover:bg-hover/60 focus-visible:bg-hover">
+              <span aria-hidden className={cn("mt-[5px] size-2 shrink-0 rounded-full", f.error ? "bg-danger" : "bg-ok")} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate font-medium">{f.issueMessage || f.issueType}</span>
+                <span className="break-words text-muted">
+                  #{f.issueNumber}, {f.ruleName}. <span className={f.error ? "text-danger" : undefined}>{result}</span>
+                </span>
+              </span>
+              <span className="shrink-0 text-dim">{formatAgo(f.firedAt)}</span>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

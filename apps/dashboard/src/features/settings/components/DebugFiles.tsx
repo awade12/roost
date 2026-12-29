@@ -1,8 +1,6 @@
-import { formatAgo } from "../../../lib/format.ts";
+import { Button, ErrorNote, SettingRow, SettingsGroup } from "../../../components/ui/index.ts";
+import { formatAgo, formatBytes } from "../../../lib/format.ts";
 import { useDebugFiles, useDeleteDebugFile, type DebugFile } from "../api/use-debug-files.ts";
-import { Section } from "./SettingsSection.tsx";
-
-const size = (n: number) => (n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 const HOW_TO = `# Native (Rust): one .sym per binary, per build
 dump_syms target/release/my-game > my-game.sym          # Linux; Windows: my-game.pdb
@@ -13,21 +11,15 @@ pnpm upload:debug-files --endpoint <url> --key <rk_server_…> my-game.sym
 pnpm upload:debug-files --endpoint <url> --key <rk_server_…> --build 1.4.2 dist/*.map`;
 
 function Row({ file, canEdit, onDelete }: { file: DebugFile; canEdit: boolean; onDelete: () => void }) {
+  const about = file.kind === "breakpad" ? `Symbols ${file.debugId.slice(0, 12)}` : `Source map for version ${file.build}`;
   return (
-    <div className="flex h-10 items-center gap-3 px-4">
-      <span className="w-20 shrink-0 text-xs text-muted">{file.kind === "breakpad" ? "Symbols" : "Source map"}</span>
-      <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.name}</span>
-      <span className="w-32 shrink-0 truncate font-mono text-[11px] text-muted" title={file.debugId || file.build}>
-        {file.kind === "breakpad" ? file.debugId.slice(0, 12) : `build ${file.build}`}
-      </span>
-      <span className="w-16 shrink-0 text-right font-mono text-xs text-muted">{size(file.size)}</span>
-      <span className="w-20 shrink-0 text-right text-xs text-muted">{formatAgo(file.uploadedAt)}</span>
+    <SettingRow label={file.name} description={<span title={file.debugId || file.build}>{`${about}, ${formatBytes(file.size)}, uploaded ${formatAgo(file.uploadedAt)}`}</span>}>
       {canEdit && (
-        <button className="text-xs text-muted hover:text-danger" onClick={onDelete}>
+        <Button variant="quietDanger" size="sm" className="-mr-2" onClick={onDelete}>
           Delete
-        </button>
+        </Button>
       )}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -36,22 +28,19 @@ export function DebugFiles({ gameId, canEdit }: { gameId: string; canEdit: boole
   const files = useDebugFiles(gameId);
   const remove = useDeleteDebugFile(gameId);
   return (
-    <Section
-      title="Debug files"
-      description="Symbols for native crashes and source maps for JS. Upload them from CI with a server key; matching crashes get real function names and lines."
-    >
+    <SettingsGroup title="Debug files" description="They turn raw crash addresses and minified names into real functions and lines. Upload them when you build, with a server key.">
       {files.isPending && <p className="px-4 py-3 text-muted">Loading…</p>}
-      {files.isError && <p className="px-4 py-3 text-danger">{files.error.message}</p>}
+      {files.isError && <ErrorNote error={files.error} onRetry={() => void files.refetch()} className="px-4 py-3" />}
       {files.data?.map((f) => (
         <Row key={f.id} file={f} canEdit={canEdit} onDelete={() => remove.mutate(f.id)} />
       ))}
-      {remove.error && <p className="px-4 py-3 text-xs text-danger">{remove.error.message}</p>}
+      {remove.error && <ErrorNote error={remove.error} className="px-4 py-3" />}
       {files.data?.length === 0 && (
-        <div className="flex flex-col gap-2 px-4 py-3">
-          <p className="text-xs text-muted">Nothing uploaded yet. Crashes still arrive, just with raw addresses or minified names.</p>
-          <pre className="overflow-x-auto rounded-md border border-border bg-bg p-3 font-mono text-[11px] text-muted">{HOW_TO}</pre>
+        <div className="flex flex-col gap-3 p-4">
+          <p className="text-muted">Nothing uploaded yet. Crashes still come in, just harder to read.</p>
+          <pre className="overflow-x-auto rounded-lg border border-border bg-bg px-4 py-3 font-mono text-xs leading-5 text-soft">{HOW_TO}</pre>
         </div>
       )}
-    </Section>
+    </SettingsGroup>
   );
 }

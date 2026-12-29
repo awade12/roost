@@ -29,7 +29,7 @@ function EmailStep({ email, setEmail, onSent }: EmailStepProps) {
           onChange={(e) => setEmail(e.target.value)}
         />
       </Field>
-      <Button variant="primary" className="h-9" disabled={start.isPending}>
+      <Button variant="primary" size="lg" disabled={start.isPending}>
         {start.isPending ? "Sending…" : "Continue with email"}
       </Button>
       {start.error && <ErrorText>{start.error.message}</ErrorText>}
@@ -67,7 +67,7 @@ function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
       />
-      <Button variant="primary" className="h-9" disabled={verify.isPending || code.length !== 6}>
+      <Button variant="primary" size="lg" disabled={verify.isPending || code.length !== 6}>
         {verify.isPending ? "Checking…" : "Sign in"}
       </Button>
       <div className="flex justify-between">

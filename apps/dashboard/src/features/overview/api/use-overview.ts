@@ -1,6 +1,7 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { adminApi } from "../../../lib/api.ts";
 import { apiError } from "../../../lib/api-error.ts";
+import { keepWithin } from "../../../lib/query-client.ts";
 
 export type Range = 7 | 30 | 90;
 
@@ -9,7 +10,7 @@ export function useOverview(environmentId: string | null, days: Range) {
   return useQuery({
     queryKey: ["overview", environmentId, days],
     enabled: environmentId !== null,
-    placeholderData: keepPreviousData,
+    placeholderData: keepWithin(environmentId),
     refetchInterval: 60_000,
     queryFn: async () => {
       const res = await adminApi.environments[":environmentId"].overview.$get({

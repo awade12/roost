@@ -3,7 +3,7 @@ import { cn } from "../../../lib/cn.ts";
 
 /** Shared look for every text control: hairline border, brighter on hover/focus, red when invalid. */
 export const fieldFrame =
-  "rounded-md border border-border bg-bg text-[13px] text-fg transition-colors hover:border-[#333] focus-within:border-muted focus-within:ring-2 focus-within:ring-white/5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-danger";
+  "rounded-md border border-border bg-bg text-[13px] text-fg transition-colors hover:border-edge focus-within:border-muted focus-within:ring-2 focus-within:ring-white/5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-danger";
 
 const heights = { sm: "h-7 px-2.5", md: "h-9 px-3", lg: "h-11 px-3.5 text-sm" };
 

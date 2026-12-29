@@ -14,9 +14,11 @@ export const LABEL_DOT: Record<string, string> = {
 
 export function LabelChip({ name, color, className }: { name: string; color: string; className?: string }) {
   return (
-    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full border border-border px-2 text-[11px] text-fg", className)}>
-      <span className={cn("size-1.5 rounded-full", LABEL_DOT[color] ?? LABEL_DOT.gray)} />
-      {name}
+    <span className={cn("inline-flex h-5 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-edge px-2 text-[11px] text-fg", className)}>
+      <span className={cn("size-1.5 shrink-0 rounded-full", LABEL_DOT[color] ?? LABEL_DOT.gray)} />
+      <span className="truncate" title={name}>
+        {name}
+      </span>
     </span>
   );
 }

@@ -5,7 +5,7 @@ import type { SetupInput } from "./types.ts";
 const PLATFORM: Record<SetupInput["platform"], string> = { expo: "Expo / React Native", web: "Web (JS/TS)", rust: "Rust (custom engine)" };
 
 function header(s: SetupInput): string {
-  const key = s.clientKey ? `\`${s.clientKey}\` (client key: safe to ship in builds)` : `read from \`${keyEnv(s)}\` (ask the user for the client key; create one in Roost → Settings → Games & keys)`;
+  const key = s.clientKey ? `\`${s.clientKey}\` (client key: safe to ship in builds)` : `read from \`${keyEnv(s)}\` (ask the user for the client key; create one in Roost → Settings → Games and keys)`;
   return `# Roost setup: ${s.game} (${s.environment})
 
 > **For the coding agent.** Integrate the Roost SDK into this ${PLATFORM[s.platform]} game by working

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, Field, Input, Segmented } from "../../../components/ui/index.ts";
+import { Button, Dialog, ErrorNote, Field, Input, Segmented } from "../../../components/ui/index.ts";
 import { useCreateChannel, type ChannelKind, type NewChannel } from "../api/use-channels.ts";
 
 const KINDS: { value: ChannelKind; label: string }[] = [
@@ -10,7 +10,7 @@ const KINDS: { value: ChannelKind; label: string }[] = [
 ];
 
 const URL_HELP: Record<Exclude<ChannelKind, "email">, string> = {
-  discord: "Channel settings → Integrations → Webhooks → New webhook → Copy URL.",
+  discord: "In the channel's settings, open Integrations, then Webhooks. Make a new one and copy its URL.",
   slack: "Create an app with Incoming Webhooks, add one to a channel, copy its URL.",
   webhook: "Any https:// endpoint. Roost POSTs JSON with the issue, rule and link.",
 };
@@ -62,26 +62,13 @@ export function ChannelDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const {
-    kind,
-    setKind,
-    name,
-    setName,
-    url,
-    setUrl,
-    recipients,
-    setRecipients,
-    create,
-    close,
-    submit,
-    ready,
-  } = useChannelDraft(orgId, onClose);
+  const { kind, setKind, name, setName, url, setUrl, recipients, setRecipients, create, close, submit, ready } = useChannelDraft(orgId, onClose);
   return (
     <Dialog
       open={open}
       onClose={close}
       title="Add alert channel"
-      description="Where alerts are sent. Webhook URLs are encrypted and never shown again."
+      description="Webhook URLs are stored encrypted and never shown again."
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -92,8 +79,10 @@ export function ChannelDialog({
       }
     >
       <form id="channel-form" onSubmit={submit} className="flex flex-col gap-4">
-        <Segmented label="Channel type" options={KINDS} value={kind} onChange={setKind} />
-        <Field label="Name" hint="For you, e.g. #crashes or On-call">
+        <Field group label="Where">
+          <Segmented label="Where" options={KINDS} value={kind} onChange={setKind} />
+        </Field>
+        <Field label="Name" hint="So you can tell them apart">
           <Input
             autoFocus
             value={name}
@@ -108,7 +97,7 @@ export function ChannelDialog({
           recipients={recipients}
           setRecipients={setRecipients}
         />
-        {create.error && <p className="text-xs text-danger">{create.error.message}</p>}
+        {create.error && <ErrorNote error={create.error} />}
       </form>
     </Dialog>
   );
@@ -125,7 +114,7 @@ type DestinationProps = {
 /** Email picks who in the studio; everything else takes a webhook URL. */
 function Destination({ kind, url, setUrl, recipients, setRecipients }: DestinationProps) {
   return kind === "email" ? (
-    <Field label="Send to" hint="Uses each member's sign-in email.">
+    <Field group label="Send to" hint="Uses each member's sign-in email.">
       <Segmented
         label="Recipients"
         options={[

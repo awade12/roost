@@ -25,7 +25,9 @@ export function reportAdminRoutes({ db }: AppDeps) {
       async (c) => {
         const { environmentId } = c.req.valid("param");
         await requireOrgRole(db, c.get("userId"), await studio.orgOfEnvironment(db, environmentId), "viewer");
-        return c.json({ reports: await reports.listReports(db, environmentId, c.req.valid("query").status) });
+        const rows = await reports.listReports(db, environmentId, c.req.valid("query").status);
+        const images = await issues.firstImages(db, environmentId, rows.map((r) => r.id));
+        return c.json({ reports: rows.map((r) => ({ ...r, screenshot: images.get(r.id) ?? null })) });
       },
     )
     .get("/reports/:reportId", zValidator("param", ReportParam, invalid), async (c) => {

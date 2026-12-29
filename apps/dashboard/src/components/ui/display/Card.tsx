@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../../lib/cn.ts";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn("rounded-lg border border-border bg-panel", className)}>{children}</section>;
+  return <section className={cn("rounded-lg border border-border bg-raised", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, action }: { title: string; action?: ReactNode }) {

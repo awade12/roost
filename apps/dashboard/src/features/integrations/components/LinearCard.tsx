@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Card, CardHeader, ConfirmDialog, Field, Input, Select } from "../../../components/ui/index.ts";
+import { Button, ConfirmDialog, ErrorNote, Field, Input, Select, SettingRow, SettingsGroup } from "../../../components/ui/index.ts";
 import { useIntegrations, useLinearSetup } from "../api/use-linear.ts";
 
 function Connect({ orgId }: { orgId: string }) {
@@ -14,24 +14,30 @@ function Connect({ orgId }: { orgId: string }) {
   };
   const error = findTeams.error ?? connect.error;
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 p-4">
-      <p className="text-muted">Send issues to Linear with one click. Create a personal API key in Linear → Settings → API. It's stored encrypted and never shown again.</p>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Linear API key">
-          <Input mono type="password" autoComplete="off" placeholder="lin_api_…" value={apiKey} onChange={(e) => { setApiKey(e.target.value); findTeams.reset(); }} />
+    <form onSubmit={submit} className="flex flex-col gap-4 p-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+        <Field label="Linear API key" hint="Make one in Linear, under Settings, then API. It's stored encrypted and never shown again.">
+          <Input
+            type="password"
+            autoComplete="off"
+            placeholder="lin_api_…"
+            value={apiKey}
+            onChange={(e) => {
+              setApiKey(e.target.value);
+              findTeams.reset();
+            }}
+          />
         </Field>
         {teams && (
-          <Field label="Team">
+          <Field group label="Team">
             <Select aria-label="Linear team" value={teamId} onChange={setTeamId} options={teams.map((t) => ({ value: t.id, label: t.name, hint: t.key }))} />
           </Field>
         )}
       </div>
-      {error && <p className="text-xs text-danger">{error.message}</p>}
-      <div className="flex justify-end">
-        <Button variant="primary" disabled={!apiKey.trim() || findTeams.isPending || connect.isPending}>
-          {teams ? "Connect Linear" : findTeams.isPending ? "Checking…" : "Check key"}
-        </Button>
-      </div>
+      {error && <ErrorNote error={error} />}
+      <Button variant="primary" className="self-end" disabled={!apiKey.trim() || findTeams.isPending || connect.isPending}>
+        {teams ? "Connect Linear" : findTeams.isPending ? "Checking…" : "Check key"}
+      </Button>
     </form>
   );
 }
@@ -43,18 +49,16 @@ export function LinearCard({ orgId, isOwner }: { orgId: string; isOwner: boolean
   const [confirming, setConfirming] = useState(false);
   const linear = integrations.data?.linear;
   return (
-    <Card>
-      <CardHeader title="Linear" action={linear && <span className="text-xs text-ok">Connected</span>} />
-      {integrations.isPending && <p className="p-4 text-muted">Loading…</p>}
+    <SettingsGroup title="Linear" description="Send an issue to Linear with one click.">
+      {integrations.isPending && <p className="px-4 py-3 text-muted">Loading…</p>}
+      {integrations.isError && <ErrorNote error={integrations.error} onRetry={() => void integrations.refetch()} className="px-4 py-3" />}
       {linear && (
-        <div className="flex items-center justify-between p-4">
-          <p>
-            Issues go to <span className="font-medium">{linear.teamName}</span> <span className="font-mono text-xs text-muted">({linear.teamKey})</span>.
-          </p>
+        <SettingRow label="Connected" description={`Issues go to ${linear.teamName} (${linear.teamKey})`}>
           {isOwner && <Button onClick={() => setConfirming(true)}>Disconnect</Button>}
-        </div>
+        </SettingRow>
       )}
-      {integrations.data && !linear && (isOwner ? <Connect orgId={orgId} /> : <p className="p-4 text-muted">Not connected. An owner can connect Linear here.</p>)}
+      {integrations.data && !linear && (isOwner ? <Connect orgId={orgId} /> : <p className="px-4 py-3 text-muted">Not connected. An owner can connect Linear here.</p>)}
+      {disconnect.error && <ErrorNote error={disconnect.error} className="px-4 py-3" />}
       <ConfirmDialog
         open={confirming}
         title="Disconnect Linear?"
@@ -63,8 +67,8 @@ export function LinearCard({ orgId, isOwner }: { orgId: string; isOwner: boolean
         tone="danger"
         pending={disconnect.isPending}
         onCancel={() => setConfirming(false)}
-        onConfirm={() => disconnect.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+        onConfirm={() => disconnect.mutate(undefined, { onSettled: () => setConfirming(false) })}
       />
-    </Card>
+    </SettingsGroup>
   );
 }

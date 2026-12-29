@@ -63,7 +63,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={panel} role="dialog" aria-modal aria-labelledby={titleId} tabIndex={-1} className={cn("flex max-h-[90vh] w-full flex-col rounded-lg border border-border bg-panel shadow-2xl shadow-black/50 outline-none", widths[size])}>
+      <div ref={panel} role="dialog" aria-modal aria-labelledby={titleId} tabIndex={-1} className={cn("flex max-h-[90vh] w-full flex-col rounded-lg border border-edge bg-raised shadow-2xl shadow-black/50 outline-none", widths[size])}>
         <header className="flex flex-col gap-1 px-5 pt-5">
           <h2 id={titleId} className="text-sm font-semibold">
             {title}

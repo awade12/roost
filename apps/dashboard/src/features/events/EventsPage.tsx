@@ -1,69 +1,78 @@
 import { useState } from "react";
 import { AreaChart } from "../../components/charts/AreaChart.tsx";
-import { Button, Card, CardHeader, EmptyState } from "../../components/ui/index.ts";
-import { formatNumber } from "../../lib/format.ts";
+import { Loading, NoGame } from "../../components/page/Page.tsx";
+import { PageBar } from "../../components/page/PageBar.tsx";
+import { Button, EmptyState, ErrorNote, Select } from "../../components/ui/index.ts";
+import { formatCount } from "../../lib/format.ts";
 import { useEnvironment } from "../studio/index.ts";
-import { EMPTY_QUERY, useEventFacets, useEventSeries, useEventStream, type EventQuery } from "./api/use-events.ts";
+import { EMPTY_QUERY, useEventFacets, useEventSeries, useEventStream, type EventQuery, type Range } from "./api/use-events.ts";
 import { EventFilters } from "./components/EventFilters.tsx";
 import { EventStream } from "./components/EventStream.tsx";
 
-function Chart({ envId, query }: { envId: string; query: EventQuery }) {
+const RANGES: { value: Range; label: string }[] = [
+  { value: "1h", label: "Last hour" },
+  { value: "24h", label: "Last 24 hours" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+];
+
+type Props = { envId: string; query: EventQuery };
+
+function Chart({ envId, query }: Props) {
   const series = useEventSeries(envId, query);
-  const total = series.data?.reduce((n, s) => n + s.events, 0) ?? 0;
   const hourly = query.range === "1h" || query.range === "24h";
+  const total = series.data?.reduce((n, s) => n + s.events, 0) ?? 0;
   return (
-    <Card>
-      <CardHeader title={`${formatNumber(total)} events`} action={<span className="text-xs text-muted">UTC {hourly ? "hours" : "days"}</span>} />
-      <div className="p-4">
-        {series.isError && <p className="text-danger">{series.error.message}</p>}
-        {series.data && series.data.length > 1 && <AreaChart data={series.data.map((s) => ({ day: s.bucket, value: s.events }))} label="Events" unit={hourly ? "hour" : "day"} height={160} />}
-        {series.data && series.data.length <= 1 && <p className="py-6 text-center text-xs text-muted">Not enough data for a chart in this range.</p>}
-      </div>
-    </Card>
+    <section className="flex flex-col gap-4 px-5 pt-3 pb-7">
+      <h2 className="text-xl leading-7 font-semibold">
+        {series.data ? formatCount(total, "event") : "Events"}
+        <span className="text-[13px] font-normal text-muted"> each {hourly ? "hour" : "day"}, UTC</span>
+      </h2>
+      {series.isError && <ErrorNote error={series.error} onRetry={() => void series.refetch()} />}
+      {series.data && series.data.length > 1 && <AreaChart data={series.data.map((s) => ({ day: s.bucket, value: s.events }))} label="Events" unit={hourly ? "hour" : "day"} height={180} />}
+      {series.data?.length === 1 && <p className="text-muted">Too little for a chart. Pick a longer time.</p>}
+    </section>
   );
 }
 
-function Stream({ envId, query, onQuery }: { envId: string; query: EventQuery; onQuery: (q: EventQuery) => void }) {
+function Stream({ envId, query, onQuery }: Props & { onQuery: (q: EventQuery) => void }) {
   const stream = useEventStream(envId, query);
   const events = stream.data?.pages.flatMap((p) => p.events) ?? [];
   return (
-    <Card>
-      {stream.isPending && <p className="px-4 py-3 text-muted">Loading events…</p>}
-      {stream.isError && <p className="px-4 py-3 text-danger">{stream.error.message}</p>}
-      {stream.data && events.length === 0 && <EmptyState title="No events match">Try a longer time range or fewer filters.</EmptyState>}
+    <section>
+      {stream.isPending && <p className="px-5 py-3 text-muted">Loading…</p>}
+      {stream.isError && <ErrorNote error={stream.error} onRetry={() => void stream.refetch()} className="px-5 py-3" />}
+      {stream.data && events.length === 0 && <EmptyState title="No events match">Try a longer time or fewer filters.</EmptyState>}
       {events.length > 0 && <EventStream events={events} onPlayer={(player) => onQuery({ ...query, player })} onName={(name) => onQuery({ ...query, name })} />}
       {stream.hasNextPage && (
-        <div className="flex justify-center border-t border-border p-3">
-          <Button variant="ghost" disabled={stream.isFetchingNextPage} onClick={() => void stream.fetchNextPage()}>
-            {stream.isFetchingNextPage ? "Loading…" : "Load more"}
+        <div className="px-3 pt-3">
+          <Button variant="ghost" className="font-medium" disabled={stream.isFetchingNextPage} onClick={() => void stream.fetchNextPage()}>
+            {stream.isFetchingNextPage ? "Loading…" : "Show older events"}
           </Button>
         </div>
       )}
-    </Card>
+    </section>
   );
 }
 
-/** Every event the game sent, filtered by name, player, build, platform or any prop. */
-export function EventsPage({ initialPlayer }: { initialPlayer?: string | undefined }) {
-  const { selected } = useEnvironment();
+function Events({ envId, initialPlayer }: { envId: string; initialPlayer: string | undefined }) {
   const [query, setQuery] = useState<EventQuery>({ ...EMPTY_QUERY, player: initialPlayer ?? "" });
-  const facets = useEventFacets(selected?.env.id ?? "", query.range);
-  if (!selected) {
-    return (
-      <Card className="mx-8 my-6">
-        <EmptyState title="No games yet">Create a game under Settings first.</EmptyState>
-      </Card>
-    );
-  }
+  const facets = useEventFacets(envId, query.range);
   return (
-    <div className="flex flex-col gap-5 px-8 py-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold tracking-tight">Events</h1>
-        <p className="text-muted">Everything {selected.game.name} sent to {selected.env.name}. Click a row for its props, or a name or player to filter by it.</p>
-      </div>
+    <div className="flex flex-col pb-6">
+      <PageBar actions={<Select quiet aria-label="Time range" align="end" value={query.range} options={RANGES} onChange={(range) => setQuery({ ...query, range })} />} />
       <EventFilters query={query} facets={facets.data} onChange={setQuery} />
-      <Chart envId={selected.env.id} query={query} />
-      <Stream envId={selected.env.id} query={query} onQuery={setQuery} />
+      <Chart envId={envId} query={query} />
+      <Stream envId={envId} query={query} onQuery={setQuery} />
     </div>
   );
+}
+
+/** Every event the game sent, filtered by name, player, version, platform or anything it carried. */
+export function EventsPage({ initialPlayer }: { initialPlayer?: string | undefined }) {
+  const { selected, games } = useEnvironment();
+  if (games.isPending) return <Loading />;
+  if (!selected) return <NoGame>Everything your game sends shows up here.</NoGame>;
+  // Keyed: another game has other events, versions and players, so its filters start empty.
+  return <Events key={`${selected.env.id} ${initialPlayer ?? ""}`} envId={selected.env.id} initialPlayer={initialPlayer} />;
 }

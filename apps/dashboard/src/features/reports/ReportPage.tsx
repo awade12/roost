@@ -1,68 +1,80 @@
-import { Link } from "@tanstack/react-router";
-import { Button, Card, CopyButton, EmptyState } from "../../components/ui/index.ts";
+import { useEffect } from "react";
+import { LongText } from "../../components/page/Block.tsx";
+import { CantOpen, DetailPage, Loading, PageTitle } from "../../components/page/Page.tsx";
+import { PageBar } from "../../components/page/PageBar.tsx";
+import { Button, CopyButton, ErrorNote } from "../../components/ui/index.ts";
 import { formatAgo } from "../../lib/format.ts";
-import { useCurrentOrg } from "../studio/index.ts";
-import { useReport, useSetReportStatus } from "./api/use-reports.ts";
+import { selectEnvironment, useCurrentOrg } from "../studio/index.ts";
+import { useReport, useSetReportStatus, type ReportDetail } from "./api/use-reports.ts";
 import { ReportData } from "./components/ReportData.tsx";
 import { ReportFiles } from "./components/ReportFiles.tsx";
+import { ReportSidebar } from "./components/ReportSidebar.tsx";
+
+type Report = ReportDetail["report"];
+
+const TITLE: Record<Report["category"], string> = { bug: "A player reported a bug", feedback: "A player sent feedback", crash: "A player reported a crash", other: "A player wrote to you" };
+/** Past this a message reads better as text under a title than as the title. */
+const SHORT = 120;
+
+function TopBar({ report, canEdit }: { report: Report; canEdit: boolean }) {
+  const setStatus = useSetReportStatus(report.id);
+  const open = report.status === "open";
+  const crumb = (
+    <>
+      <span aria-hidden className="text-faint">
+        /
+      </span>
+      <span className="font-medium">{formatAgo(report.receivedAt)}</span>
+    </>
+  );
+  const actions = (
+    <>
+      <CopyButton text={window.location.href} label="Copy link" size="bar" className="max-sm:hidden" />
+      {canEdit && (
+        <Button variant={open ? "primary" : "ghost"} size="bar" disabled={setStatus.isPending} onClick={() => setStatus.mutate(open ? "closed" : "open")}>
+          {open ? "Close report" : "Reopen"}
+        </Button>
+      )}
+    </>
+  );
+  return (
+    <>
+      <PageBar crumb={crumb} actions={actions} />
+      {setStatus.error && <ErrorNote error={setStatus.error} className="px-5 pt-3 md:px-10" />}
+    </>
+  );
+}
 
 export function ReportPage({ reportId }: { reportId: string }) {
-  const org = useCurrentOrg();
   const data = useReport(reportId);
-  const setStatus = useSetReportStatus(reportId);
-  if (data.isPending) return <p className="px-8 py-6 text-muted">Loading report…</p>;
-  if (data.isError) {
+  const canEdit = (useCurrentOrg()?.role ?? "viewer") !== "viewer";
+  const environmentId = data.data?.report.environmentId;
+  // A link can lead to another game's report: switch to that game so the sidebar and the page agree.
+  useEffect(() => {
+    if (environmentId) selectEnvironment(environmentId);
+  }, [environmentId]);
+  if (data.isPending) return <Loading />;
+  if (!data.data) {
     return (
-      <Card className="mx-8 my-6">
-        <EmptyState title="Report not found">{data.error.message}</EmptyState>
-      </Card>
+      <CantOpen
+        title="This report can't be opened"
+        why="The link may be wrong, or the report belongs to a studio you're not in."
+        error={data.error}
+        onRetry={() => void data.refetch()}
+        back={{ to: "/reports", label: "All reports" }}
+      />
     );
   }
   const { report, attachments } = data.data;
-  const canEdit = org?.role !== "viewer";
-  const open = report.status === "open";
-
+  const short = report.message.length <= SHORT && !report.message.includes("\n");
   return (
-    <div className="flex max-w-4xl flex-col gap-5 px-8 py-6">
-      <Link to="/reports" className="text-sm text-muted hover:text-fg">
-        ← Player reports
-      </Link>
-      <Card className="flex flex-col gap-3 p-5">
-        <div className="flex items-start justify-between gap-4">
-          <p className="text-[15px] leading-relaxed whitespace-pre-wrap">{report.message}</p>
-          {canEdit && (
-            <Button
-              variant={open ? "primary" : "secondary"}
-              disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate(open ? "closed" : "open")}
-            >
-              {open ? "Close" : "Reopen"}
-            </Button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          <span className="capitalize">{report.category}</span>
-          <span>{formatAgo(report.receivedAt)}</span>
-          {report.issueId && report.issueNumber !== null && (
-            <Link
-              to="/issues/$issueId"
-              params={{ issueId: report.issueId }}
-              className="text-fg hover:underline"
-            >
-              Issue #{report.issueNumber}
-            </Link>
-          )}
-          {report.email && (
-            <span className="flex items-center gap-1.5">
-              Reply to <span className="font-mono text-fg">{report.email}</span>
-              <CopyButton text={report.email} />
-            </span>
-          )}
-        </div>
-        {setStatus.error && <p className="text-xs text-danger">{setStatus.error.message}</p>}
-      </Card>
-      <ReportFiles files={attachments} />
-      <ReportData report={report} />
-    </div>
+    <>
+      <TopBar report={report} canEdit={canEdit} />
+      <DetailPage key={report.id} asideLabel="Report details" aside={<ReportSidebar report={report} />}>
+        <PageTitle title={short ? report.message : TITLE[report.category]}>{!short && <LongText text={report.message} />}</PageTitle>
+        <ReportFiles files={attachments} />
+        <ReportData report={report} />
+      </DetailPage>
+    </>
   );
 }
