@@ -1,37 +1,21 @@
-import { Link } from "@tanstack/react-router";
-import { SettingsIcon, SignOutIcon } from "../../components/icons/nav-icons.tsx";
+import { SignOutIcon } from "../../components/icons/nav-icons.tsx";
 import { useMe, useSignOut } from "../../features/session/index.ts";
+import { SETTINGS_ITEM } from "../nav.ts";
+import { NavRow } from "./NavRow.tsx";
 
-const iconButton =
-  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg disabled:opacity-50";
-
-/** Who's signed in, with Settings and sign-out as icon buttons. */
+/** Settings, and signing out. The tooltip says which account is signed in. */
 export function SidebarFooter() {
   const me = useMe();
   const signOut = useSignOut();
-  const email = me.data?.email ?? "";
+  const label = `Sign out ${me.data?.email ?? ""}`.trim();
   return (
-    <div className="flex items-center gap-1 border-t border-border pt-2 pl-2">
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-border text-[11px] font-semibold uppercase">
-        {email.charAt(0)}
-      </span>
-      <span className="min-w-0 flex-1 truncate pl-1.5 text-xs text-muted" title={email}>
-        {email}
-      </span>
-      <Link
-        to="/settings"
-        title="Settings"
-        aria-label="Settings"
-        className={iconButton}
-        activeProps={{ className: "bg-hover !text-fg" }}
-      >
-        <SettingsIcon />
-      </Link>
+    <div className="mt-auto flex items-center gap-1 [&>a]:flex-1">
+      <NavRow item={SETTINGS_ITEM} />
       <button
         type="button"
-        className={iconButton}
-        title="Sign out"
-        aria-label="Sign out"
+        className="flex size-8 shrink-0 items-center justify-center rounded-[7px] text-dim outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-muted/60 disabled:opacity-50"
+        title={label}
+        aria-label={label}
         disabled={signOut.isPending}
         onClick={() => signOut.mutate()}
       >

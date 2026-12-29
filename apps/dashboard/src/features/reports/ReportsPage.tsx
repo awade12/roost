@@ -1,50 +1,48 @@
 import { useState } from "react";
-import { Card, EmptyState, Segmented } from "../../components/ui/index.ts";
+import { Loading, NoGame } from "../../components/page/Page.tsx";
+import { EmptyState, ErrorNote, Pills } from "../../components/ui/index.ts";
 import { useEnvironment } from "../studio/index.ts";
 import { useReports, type ReportStatus } from "./api/use-reports.ts";
 import { ReportList } from "./components/ReportList.tsx";
 
-/** Bug reports players sent from inside the game, for the selected environment. */
-export function ReportsPage() {
-  const { selected } = useEnvironment();
-  const [status, setStatus] = useState<ReportStatus>("open");
-  const reports = useReports(selected?.env.id ?? "", status);
+const TABS: { value: ReportStatus; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+];
 
+/** The API sends at most this many. */
+const MOST = 200;
+
+function Empty({ status }: { status: ReportStatus }) {
+  if (status === "closed") return <EmptyState title="Nothing closed yet">Reports you close show up here.</EmptyState>;
   return (
-    <div className="flex max-w-4xl flex-col gap-5 px-8 py-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-lg font-semibold tracking-tight">Player reports</h1>
-          <p className="text-muted">
-            What players wrote in "Report a bug", with their screenshot, save and what they did
-            before. Send them with <code className="font-mono text-xs">roost.report()</code>.
-          </p>
-        </div>
-        <Segmented
-          label="Status"
-          options={[
-            { value: "open" as const, label: "Open" },
-            { value: "closed" as const, label: "Closed" },
-          ]}
-          value={status}
-          onChange={setStatus}
-        />
+    <EmptyState title="No open reports">
+      When players write to you from the game, it shows up here with their screenshot and what they did before. Send one with <code className="font-mono text-xs">roost.report()</code>.
+    </EmptyState>
+  );
+}
+
+function Reports({ environmentId }: { environmentId: string }) {
+  const [status, setStatus] = useState<ReportStatus>("open");
+  const reports = useReports(environmentId, status);
+  return (
+    <div className="flex flex-col pb-6">
+      <div className="px-5 pt-1 pb-3">
+        <Pills label="Report status" options={TABS} value={status} onChange={setStatus} />
       </div>
-      <Card>
-        {!selected && (
-          <EmptyState title="No games yet">Create a game under Settings first.</EmptyState>
-        )}
-        {reports.isPending && selected && <p className="px-4 py-3 text-muted">Loading reports…</p>}
-        {reports.isError && <p className="px-4 py-3 text-danger">{reports.error.message}</p>}
-        {reports.data?.length === 0 && (
-          <EmptyState title={status === "open" ? "No open reports" : "No closed reports"}>
-            {status === "open"
-              ? "When players send a report from the game, it shows up here."
-              : "Closed reports show up here."}
-          </EmptyState>
-        )}
-        {reports.data && reports.data.length > 0 && <ReportList reports={reports.data} />}
-      </Card>
+      {reports.isPending && <p className="px-5 py-3 text-muted">Loading…</p>}
+      {reports.isError && <ErrorNote error={reports.error} onRetry={() => void reports.refetch()} className="px-5 py-3" />}
+      {reports.data?.length === 0 && <Empty status={status} />}
+      {reports.data && reports.data.length > 0 && <ReportList reports={reports.data} />}
+      {reports.data?.length === MOST && <p className="px-5 py-4 text-dim">These are the {MOST} most recent.{status === "open" && " Close some to see older ones."}</p>}
     </div>
   );
+}
+
+/** What players wrote from inside the game, for the selected environment. */
+export function ReportsPage() {
+  const { selected, games } = useEnvironment();
+  if (games.isPending) return <Loading />;
+  if (!selected) return <NoGame>What players write to you from the game shows up here.</NoGame>;
+  return <Reports key={selected.env.id} environmentId={selected.env.id} />;
 }

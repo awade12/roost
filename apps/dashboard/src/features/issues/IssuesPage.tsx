@@ -1,20 +1,26 @@
 import { useState } from "react";
-import { Card, EmptyState, Segmented } from "../../components/ui/index.ts";
+import { Loading, NoGame } from "../../components/page/Page.tsx";
+import { EmptyState, ErrorNote, Pills } from "../../components/ui/index.ts";
 import { useCurrentOrg, useEnvironment, useMembers } from "../studio/index.ts";
 import { useIssues, type IssueStatus } from "./api/use-issues.ts";
 import { IssueList } from "./components/list/IssueList.tsx";
 
 const TABS: { value: IssueStatus; label: string }[] = [
-  { value: "unresolved", label: "Unresolved" },
-  { value: "resolved", label: "Resolved" },
+  { value: "unresolved", label: "Open" },
+  { value: "resolved", label: "Fixed" },
   { value: "ignored", label: "Ignored" },
 ];
 
+const EMPTY_TITLE: Record<IssueStatus, string> = { unresolved: "All clear", resolved: "Nothing fixed yet", ignored: "Nothing ignored" };
+
 const EMPTY: Record<IssueStatus, string> = {
   unresolved: "No open crashes or errors. Reports from the SDK show up here, grouped by cause.",
-  resolved: "Nothing resolved yet.",
-  ignored: "Nothing ignored.",
+  resolved: "Issues you mark as fixed show up here. If one happens again, it reopens by itself.",
+  ignored: "Issues you ignore show up here.",
 };
+
+/** The API sends at most this many. */
+const MOST = 200;
 
 function Issues({ environmentId }: { environmentId: string }) {
   const [status, setStatus] = useState<IssueStatus>("unresolved");
@@ -22,29 +28,22 @@ function Issues({ environmentId }: { environmentId: string }) {
   const members = useMembers(useCurrentOrg()?.id);
   const names = new Map((members.data ?? []).map((m) => [m.id, m.email]));
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center border-b border-border px-6">
-        <Segmented label="Issue status" options={TABS} value={status} onChange={setStatus} />
+    <div className="flex flex-col">
+      <div className="px-5 pt-1 pb-3">
+        <Pills label="Issue status" options={TABS} value={status} onChange={setStatus} />
       </div>
-      <div className="flex-1 overflow-y-auto">
-        {issues.isPending && <p className="p-6 text-muted">Loading…</p>}
-        {issues.isError && <p className="p-6 text-danger">{issues.error.message}</p>}
-        {issues.data?.length === 0 && <EmptyState title="All clear">{EMPTY[status]}</EmptyState>}
-        <IssueList issues={issues.data ?? []} grouped={status === "unresolved"} members={names} />
-      </div>
+      {issues.isPending && <p className="px-5 py-3 text-muted">Loading…</p>}
+      {issues.isError && <ErrorNote error={issues.error} onRetry={() => void issues.refetch()} className="px-5 py-3" />}
+      {issues.data?.length === 0 && <EmptyState title={EMPTY_TITLE[status]}>{EMPTY[status]}</EmptyState>}
+      <IssueList issues={issues.data ?? []} grouped={status === "unresolved"} members={names} />
+      {issues.data?.length === MOST && <p className="px-5 py-4 text-dim">These are the {MOST} most recent. Fix or ignore some to see older ones.</p>}
     </div>
   );
 }
 
 export function IssuesPage() {
   const { selected, games } = useEnvironment();
-  if (games.isPending) return <p className="px-8 py-6 text-muted">Loading…</p>;
-  if (!selected) {
-    return (
-      <Card className="mx-8 my-6">
-        <EmptyState title="No game yet">Create a game in Games &amp; keys to start receiving crash reports.</EmptyState>
-      </Card>
-    );
-  }
+  if (games.isPending) return <Loading />;
+  if (!selected) return <NoGame>Crashes and errors from your game show up here.</NoGame>;
   return <Issues environmentId={selected.env.id} />;
 }

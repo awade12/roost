@@ -16,7 +16,7 @@ export function McpConnect({ rawKey }: { rawKey: string }) {
           <span className="text-sm font-medium">Connect an agent (MCP)</span>
           <span className="text-xs text-muted">Lets Claude Code read this environment's issues, reports and analytics, and resolve issues or change flags.</span>
         </div>
-        <Button className="h-7 shrink-0" onClick={() => void copy()}>
+        <Button size="sm" className="shrink-0" onClick={() => void copy()}>
           {copied ? "Copied" : "Copy command"}
         </Button>
       </div>

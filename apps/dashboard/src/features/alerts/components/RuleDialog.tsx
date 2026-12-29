@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from "react";
 import {
   Button,
+  Chip,
   Dialog,
+  ErrorNote,
   Field,
   Input,
   Segmented,
   Select,
   Switch,
 } from "../../../components/ui/index.ts";
-import { cn } from "../../../lib/cn.ts";
 import type { Environment } from "../../studio/index.ts";
 import {
   useSaveRule,
@@ -18,16 +19,17 @@ import {
   type Trigger,
 } from "../api/use-alerts.ts";
 import type { AlertChannel } from "../api/use-channels.ts";
+import { KIND_LABEL } from "../rule-text.ts";
 
 const TRIGGERS: { value: Trigger; label: string }[] = [
-  { value: "new_issue", label: "New issue" },
-  { value: "regression", label: "Regression" },
-  { value: "spike", label: "Spike" },
+  { value: "new_issue", label: "It's new" },
+  { value: "regression", label: "It's back" },
+  { value: "spike", label: "It spikes" },
 ];
 const TRIGGER_HELP: Record<Trigger, string> = {
-  new_issue: "Once, the first time a new issue shows up.",
-  regression: "Once each time a resolved issue happens again.",
-  spike: "When one issue gets many reports in a short time. Quiet for the cooldown afterwards.",
+  new_issue: "Once, the first time a problem shows up.",
+  regression: "Each time something you marked as fixed happens again.",
+  spike: "When the same problem happens many times in a short while.",
 };
 const KINDS: IssueKind[] = ["crash", "error", "message"];
 
@@ -73,19 +75,19 @@ export function RuleDialog({ gameId, rule, environments, channels, onClose }: Pr
     <Dialog
       open
       onClose={onClose}
-      title={rule ? "Edit alert rule" : "New alert rule"}
+      title={rule ? "Edit alert" : "New alert"}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" form="rule-form" disabled={!ready || save.isPending}>
-            {save.isPending ? "Saving…" : rule ? "Save rule" : "Create rule"}
+            {save.isPending ? "Saving…" : rule ? "Save alert" : "Create alert"}
           </Button>
         </>
       }
     >
       <form id="rule-form" onSubmit={submit} className="flex flex-col gap-4">
         <RuleFields form={form} set={set} environments={environments} channels={channels} />
-        {save.error && <p className="text-xs text-danger">{save.error.message}</p>}
+        {save.error && <ErrorNote error={save.error} />}
       </form>
     </Dialog>
   );
@@ -104,7 +106,7 @@ type FieldsProps = {
 function RuleFields({ form, set, environments, channels }: FieldsProps) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
         <Field label="Name">
           <Input
             autoFocus
@@ -113,7 +115,7 @@ function RuleFields({ form, set, environments, channels }: FieldsProps) {
             onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
-        <Field label="Environment">
+        <Field group label="Environment">
           <Select
             aria-label="Environment"
             value={form.environmentId}
@@ -122,7 +124,7 @@ function RuleFields({ form, set, environments, channels }: FieldsProps) {
           />
         </Field>
       </div>
-      <Field label="When" hint={TRIGGER_HELP[form.trigger]}>
+      <Field group label="When" hint={TRIGGER_HELP[form.trigger]}>
         <Segmented
           label="Trigger"
           options={TRIGGERS}
@@ -140,23 +142,24 @@ function RuleFields({ form, set, environments, channels }: FieldsProps) {
 function Targets({ form, set, channels }: Omit<FieldsProps, "environments">) {
   return (
     <>
-      <Field label="Issue kinds">
-        <div className="flex gap-1.5">
+      <Field group label="Which problems">
+        <div className="flex flex-wrap gap-1.5">
           {KINDS.map((k) => (
             <Chip
               key={k}
               on={form.kinds.includes(k)}
               onClick={() => set({ kinds: toggle(form.kinds, k) })}
             >
-              {k}
+              {KIND_LABEL[k]}
             </Chip>
           ))}
         </div>
       </Field>
       <Field
-        label="Send to"
+        group
+        label="Tell"
         hint={
-          channels.length === 0 ? "Add a channel under Settings → Integrations first." : undefined
+          channels.length === 0 ? "Add a channel in Settings, under Integrations, first." : undefined
         }
       >
         <div className="flex flex-wrap gap-1.5">
@@ -172,8 +175,8 @@ function Targets({ form, set, channels }: Omit<FieldsProps, "environments">) {
         </div>
       </Field>
       <div className="flex items-center justify-between">
-        <span className="text-muted">Enabled</span>
-        <Switch hideLabel label="Enabled" checked={form.enabled} onChange={(enabled) => set({ enabled })} />
+        <span className="text-xs font-medium text-muted">On</span>
+        <Switch hideLabel label="On" checked={form.enabled} onChange={(enabled) => set({ enabled })} />
       </div>
     </>
   );
@@ -181,21 +184,19 @@ function Targets({ form, set, channels }: Omit<FieldsProps, "environments">) {
 
 function SpikeFields({ form, set }: { form: RuleForm; set: (patch: Partial<RuleForm>) => void }) {
   return (
-    <div className="grid grid-cols-3 gap-3">
-      <Field label="Reports">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-3">
+      <Field label="Happens">
         <Input
-          mono
           type="number"
           min={1}
           inputClassName="text-right"
-          suffix="or more"
+          suffix="times"
           value={form.threshold}
           onChange={(e) => set({ threshold: Number(e.target.value) })}
         />
       </Field>
       <Field label="Within">
         <Input
-          mono
           type="number"
           min={5}
           max={1440}
@@ -207,7 +208,6 @@ function SpikeFields({ form, set }: { form: RuleForm; set: (patch: Partial<RuleF
       </Field>
       <Field label="Then quiet for">
         <Input
-          mono
           type="number"
           min={5}
           inputClassName="text-right"
@@ -217,21 +217,5 @@ function SpikeFields({ form, set }: { form: RuleForm; set: (patch: Partial<RuleF
         />
       </Field>
     </div>
-  );
-}
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "h-7 rounded-md border px-2.5 text-xs",
-        on ? "border-chart/60 bg-chart/10 text-fg" : "border-border text-muted hover:text-fg",
-      )}
-    >
-      {children}
-    </button>
   );
 }

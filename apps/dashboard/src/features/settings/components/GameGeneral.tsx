@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { Button, Input } from "../../../components/ui/index.ts";
+import { Button, ErrorNote, Input, SettingRow, SettingsGroup } from "../../../components/ui/index.ts";
 import type { Game } from "../../studio/index.ts";
 import { useAddEnvironment, useRenameGame } from "../api/use-game-settings.ts";
-import { Row, Section } from "./SettingsSection.tsx";
 
 /** Name and environments. Devs and owners can change these. */
 export function GameGeneral({ game, canEdit }: { game: Game; canEdit: boolean }) {
@@ -20,23 +19,23 @@ export function GameGeneral({ game, canEdit }: { game: Game; canEdit: boolean })
   };
 
   return (
-    <Section title="General">
+    <SettingsGroup title="General">
       <form onSubmit={submitName}>
-        <Row label="Name" description={<>Slug <code className="font-mono">{game.slug}</code> stays the same, so nothing breaks.</>}>
-          <Input className="w-56" value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
+        <SettingRow label="Name" description={`Its short name, ${game.slug}, stays the same, so nothing breaks.`}>
+          <Input className="w-56" aria-label="Game name" value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
           {canEdit && (
             <Button disabled={!name.trim() || name.trim() === game.name || rename.isPending}>{rename.isPending ? "Saving…" : "Rename"}</Button>
           )}
-        </Row>
-        {rename.error && <p className="px-4 pb-3 text-xs text-danger">{rename.error.message}</p>}
+        </SettingRow>
+        {rename.error && <ErrorNote error={rename.error} className="px-4 pb-3" />}
       </form>
       <form onSubmit={submitEnv}>
-        <Row
+        <SettingRow
           label="Environments"
           description={
             <span className="flex flex-wrap gap-1.5 pt-1">
               {game.environments.map((e) => (
-                <span key={e.id} className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px] text-fg">
+                <span key={e.id} className="rounded-full border border-edge px-2.5 py-0.5 text-xs font-medium text-soft">
                   {e.name}
                 </span>
               ))}
@@ -45,13 +44,13 @@ export function GameGeneral({ game, canEdit }: { game: Game; canEdit: boolean })
         >
           {canEdit && (
             <>
-              <Input className="w-40" mono placeholder="staging" value={env} onChange={(e) => setEnv(e.target.value.toLowerCase())} />
+              <Input className="w-40" aria-label="New environment" placeholder="staging" value={env} onChange={(e) => setEnv(e.target.value.toLowerCase())} />
               <Button disabled={!env.trim() || addEnv.isPending}>Add</Button>
             </>
           )}
-        </Row>
-        {addEnv.error && <p className="px-4 pb-3 text-xs text-danger">{addEnv.error.message}</p>}
+        </SettingRow>
+        {addEnv.error && <ErrorNote error={addEnv.error} className="px-4 pb-3" />}
       </form>
-    </Section>
+    </SettingsGroup>
   );
 }

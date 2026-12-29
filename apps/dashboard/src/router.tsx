@@ -1,5 +1,4 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { Card } from "./components/ui/index.ts";
 import { EmptyState } from "./components/ui/index.ts";
 import { AiPage } from "./features/ai/index.ts";
 import { AlertsPage } from "./features/alerts/index.ts";
@@ -25,9 +24,7 @@ import { ALL_NAV } from "./layout/nav.ts";
 
 function NotFound() {
   return (
-    <Card className="mx-8 my-6">
-      <EmptyState title="Page not found">Pick a section from the sidebar.</EmptyState>
-    </Card>
+    <EmptyState title="Page not found">Pick a section from the sidebar.</EmptyState>
   );
 }
 

@@ -1,68 +1,61 @@
 import { Link } from "@tanstack/react-router";
-import { Card, CardHeader } from "../../../components/ui/index.ts";
-import { formatAgo, formatNumber } from "../../../lib/format.ts";
+import { BarList } from "../../../components/charts/BarList.tsx";
+import { Block } from "../../../components/page/Block.tsx";
+import { chDate, formatAgo, formatNumber } from "../../../lib/format.ts";
 import type { PlayerData } from "../api/use-players.ts";
 
-const utc = (s: string) => new Date(`${s.replace(" ", "T")}Z`);
+const row = "flex gap-6 border-t border-border py-2.5 outline-none hover:bg-hover/50 focus-visible:bg-hover";
+
+function Lines({ title, detail, when }: { title: string; detail: string; when: string }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="line-clamp-2 font-medium break-words">{title}</span>
+        <span className="truncate text-muted">{detail}</span>
+      </span>
+      <span className="shrink-0 text-dim">{when}</span>
+    </>
+  );
+}
 
 export function TopEvents({ events }: { events: PlayerData["profile"]["topEvents"] }) {
-  const max = Math.max(1, ...events.map((e) => e.count));
   return (
-    <Card>
-      <CardHeader title="Top events" />
-      <ul className="flex flex-col gap-1.5 p-4">
-        {events.map((e) => (
-          <li key={e.name} className="flex items-center gap-3 text-xs">
-            <span className="w-36 shrink-0 truncate font-mono">{e.name}</span>
-            <span className="h-1.5 rounded-full bg-chart" style={{ width: `${(e.count / max) * 100}%`, maxWidth: "60%" }} />
-            <span className="ml-auto font-mono text-muted">{formatNumber(e.count)}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <Block title="What they did most">
+      <BarList items={events.map((e) => ({ name: e.name, value: e.count, shown: formatNumber(e.count) }))} />
+    </Block>
   );
 }
 
 export function PlayerCrashes({ crashes }: { crashes: PlayerData["profile"]["crashes"] }) {
   return (
-    <Card>
-      <CardHeader title="Crashes and errors" action={<span className="text-xs text-muted">{crashes.length}</span>} />
-      {crashes.length === 0 && <p className="p-4 text-xs text-muted">None. Lucky player.</p>}
-      <ul className="divide-y divide-border">
+    <Block title="Crashes and errors">
+      {crashes.length === 0 && <p className="text-muted">Nothing has gone wrong for this player.</p>}
+      <ul>
         {crashes.map((c) => (
           <li key={c.id}>
-            <Link to="/issues/$issueId" params={{ issueId: c.issue_id }} className="flex h-10 items-center gap-3 px-4 hover:bg-hover">
-              <span className="w-12 shrink-0 font-mono text-xs text-muted">{c.issueNumber ? `#${c.issueNumber}` : ""}</span>
-              <span className="min-w-0 flex-1 truncate text-xs">
-                <span className="font-medium">{c.type}</span>: {c.message}
-              </span>
-              <span className="text-xs text-muted">{c.build}</span>
-              <span className="w-20 text-right text-xs text-muted">{formatAgo(utc(c.occurred_at))}</span>
+            <Link to="/issues/$issueId" params={{ issueId: c.issue_id }} className={row}>
+              <Lines title={c.message || c.type} detail={[c.issueNumber && `#${c.issueNumber}`, c.type, `version ${c.build}`].filter(Boolean).join(", ")} when={formatAgo(chDate(c.occurred_at))} />
             </Link>
           </li>
         ))}
       </ul>
-    </Card>
+    </Block>
   );
 }
 
 export function PlayerReports({ reports }: { reports: PlayerData["reports"] }) {
   return (
-    <Card>
-      <CardHeader title="Reports they sent" action={<span className="text-xs text-muted">{reports.length}</span>} />
-      {reports.length === 0 && <p className="p-4 text-xs text-muted">No bug reports from this player.</p>}
-      <ul className="divide-y divide-border">
+    <Block title="What they wrote">
+      {reports.length === 0 && <p className="text-muted">This player hasn't written to you.</p>}
+      <ul>
         {reports.map((r) => (
           <li key={r.id}>
-            <Link to="/reports/$reportId" params={{ reportId: r.id }} className="flex h-10 items-center gap-3 px-4 hover:bg-hover">
-              <span className="w-16 shrink-0 text-xs text-muted capitalize">{r.category}</span>
-              <span className="min-w-0 flex-1 truncate text-xs">{r.message}</span>
-              <span className="text-xs text-muted">{r.status}</span>
-              <span className="w-20 text-right text-xs text-muted">{formatAgo(r.receivedAt)}</span>
+            <Link to="/reports/$reportId" params={{ reportId: r.id }} className={row}>
+              <Lines title={r.message} detail={`${r.category.charAt(0).toUpperCase()}${r.category.slice(1)}, ${r.status}`} when={formatAgo(r.receivedAt)} />
             </Link>
           </li>
         ))}
       </ul>
-    </Card>
+    </Block>
   );
 }

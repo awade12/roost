@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Input } from "../../../../components/ui/index.ts";
+import { ErrorNote, Input } from "../../../../components/ui/index.ts";
 import { cn } from "../../../../lib/cn.ts";
 import { LABEL_COLORS, useGameLabels, useLabelMutations, type LabelColor } from "../../api/use-issue-collab.ts";
 import { LABEL_DOT, LabelChip } from "../list/LabelChip.tsx";
@@ -44,6 +44,7 @@ export function LabelPicker({ gameId, issueId, current, disabled }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const labels = useGameLabels(gameId);
   const { toggle } = useLabelMutations(gameId, issueId);
+  const failed = toggle.error ?? labels.error;
   const on = new Set(current.map((l) => l.id));
 
   useEffect(() => {
@@ -51,30 +52,38 @@ export function LabelPicker({ gameId, issueId, current, disabled }: Props) {
     const outside = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
 
-
   return (
-    <div ref={root} className="relative flex flex-wrap items-center gap-1.5">
+    <div ref={root} className="relative flex min-h-7 flex-wrap items-center gap-1.5">
       {current.map((l) => (
         <LabelChip key={l.id} name={l.name} color={l.color} />
       ))}
+      {disabled && current.length === 0 && <span className="text-dim">No labels</span>}
       {!disabled && (
-        <button className="h-5 rounded-full border border-dashed border-border px-2 text-[11px] text-muted hover:text-fg" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {current.length ? "Edit" : "+ Label"}
+        <button className="h-5 rounded-full border border-dashed border-faint px-2 text-[11px] text-muted hover:text-fg" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {current.length ? "Edit" : "Add a label"}
         </button>
       )}
       {open && (
-        <div className="absolute top-full right-0 z-40 mt-1 w-64 rounded-lg border border-border bg-panel p-1 shadow-xl shadow-black/40">
+        <div className="absolute top-full right-0 z-40 mt-1 w-64 rounded-lg border border-edge bg-raised p-1 shadow-xl shadow-black/40">
+          <div className="max-h-56 overflow-y-auto">
           {(labels.data ?? []).map((l) => (
             <button key={l.id} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={() => toggle.mutate({ labelId: l.id, on: !on.has(l.id) })}>
-              <span className={cn("flex size-3.5 items-center justify-center rounded border", on.has(l.id) ? "border-fg bg-fg text-bg" : "border-border")}>{on.has(l.id) && "✓"}</span>
-              <span className={cn("size-2 rounded-full", LABEL_DOT[l.color])} />
-              {l.name}
+              <span className={cn("flex size-3.5 shrink-0 items-center justify-center rounded border", on.has(l.id) ? "border-fg bg-fg text-bg" : "border-border")}>{on.has(l.id) && "✓"}</span>
+              <span className={cn("size-2 shrink-0 rounded-full", LABEL_DOT[l.color])} />
+              <span className="truncate">{l.name}</span>
             </button>
           ))}
+          </div>
+          {failed && <ErrorNote error={failed} className="px-2 py-1 text-xs" />}
           <NewLabel gameId={gameId} issueId={issueId} />
         </div>
       )}

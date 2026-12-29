@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, Field, Input, Segmented, Switch, Textarea } from "../../../components/ui/index.ts";
+import { Button, Dialog, ErrorNote, Field, Input, Segmented, Switch, Textarea } from "../../../components/ui/index.ts";
 import { useSaveFlag, type Flag, type FlagType } from "../api/use-flags.ts";
 import { parseOverrides, parseValue, showOverrides, showValue } from "./values.ts";
 
@@ -33,9 +33,9 @@ function toFields(d: Draft) {
   const value = parseValue(d.type, d.value);
   if (!value.ok) return { error: `Value ${value.error}` };
   const rolloutValue = parseValue(d.type, d.rolloutValue);
-  if (d.rollout && !rolloutValue.ok) return { error: `Rollout value ${rolloutValue.error}` };
+  if (d.rollout && !rolloutValue.ok) return { error: `The value for some players ${rolloutValue.error}` };
   const overrides = parseOverrides(d.type, d.overrides);
-  if (!overrides.ok) return { error: `Overrides ${overrides.error}` };
+  if (!overrides.ok) return { error: `Certain players, ${overrides.error}` };
   const rollout = d.rollout && rolloutValue.ok ? { percent: Math.min(100, Math.max(0, Number(d.percent) || 0)), value: rolloutValue.value } : null;
   return { fields: { description: d.description.trim(), value: value.value, rollout, overrides: overrides.value } };
 }
@@ -44,16 +44,16 @@ function Rollout({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void }) {
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border p-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium">Gradual rollout</span>
-        <Switch hideLabel label="Gradual rollout" checked={d.rollout} onChange={(rollout) => set({ rollout })} />
+        <span className="text-xs font-medium text-muted">Only for some players</span>
+        <Switch hideLabel label="Only for some players" checked={d.rollout} onChange={(rollout) => set({ rollout })} />
       </div>
       {d.rollout && (
-        <div className="grid grid-cols-[120px_1fr] gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-3">
           <Field label="Players">
             <Input mono type="number" min={0} max={100} inputClassName="text-right" suffix="%" value={d.percent} onChange={(e) => set({ percent: e.target.value })} />
           </Field>
-          <Field label="Get this value" hint="Each player stays in or out as you raise the percent.">
-            <ValueField type={d.type} label="Rollout value" value={d.rolloutValue} onChange={(rolloutValue) => set({ rolloutValue })} />
+          <Field group={d.type === "boolean"} label="Get this value" hint="Each player stays in or out as you raise the percent.">
+            <ValueField type={d.type} label="Value for some players" value={d.rolloutValue} onChange={(rolloutValue) => set({ rolloutValue })} />
           </Field>
         </div>
       )}
@@ -69,17 +69,19 @@ function Fields({ d, set, isNew }: { d: Draft; set: (p: Partial<Draft>) => void;
           <Field label="Key" hint="How the game asks for it, e.g. new_shop or enemy.tuning. Can't change later.">
             <Input autoFocus mono value={d.key} placeholder="new_shop" onChange={(e) => set({ key: e.target.value.toLowerCase() })} />
           </Field>
-          <Segmented label="Type" options={TYPES} value={d.type} onChange={(type) => set({ type, value: type === "boolean" ? "false" : "", rolloutValue: type === "boolean" ? "true" : "" })} />
+          <Field group label="Kind of value">
+            <Segmented label="Kind of value" options={TYPES} value={d.type} onChange={(type) => set({ type, value: type === "boolean" ? "false" : "", rolloutValue: type === "boolean" ? "true" : "" })} />
+          </Field>
         </>
       )}
       <Field label="Description">
         <Input value={d.description} placeholder="What it controls" onChange={(e) => set({ description: e.target.value })} />
       </Field>
-      <Field label="Value for everyone">
+      <Field group={d.type === "boolean"} label={d.rollout ? "Value for everyone else" : "Value for everyone"}>
         <ValueField type={d.type} label="Value" value={d.value} onChange={(value) => set({ value })} />
       </Field>
       <Rollout d={d} set={set} />
-      <Field label="Overrides" hint="One per line: player-id = value. Beats the rollout; good for testers.">
+      <Field label="Certain players" hint="One per line: player-id = value. Always wins, so it's good for testers.">
         <Textarea className="font-mono text-xs" rows={3} value={d.overrides} placeholder="qa-tester-1 = true" onChange={(e) => set({ overrides: e.target.value })} />
       </Field>
     </>
@@ -102,7 +104,7 @@ export function FlagDialog({ environmentId, flag, onClose, onDelete }: { environ
   const footer = (
     <>
       {flag && (
-        <Button variant="danger" className="mr-auto" onClick={onDelete}>
+        <Button variant="quietDanger" className="mr-auto" onClick={onDelete}>
           Delete
         </Button>
       )}
@@ -113,10 +115,10 @@ export function FlagDialog({ environmentId, flag, onClose, onDelete }: { environ
     </>
   );
   return (
-    <Dialog open onClose={onClose} title={flag ? flag.key : "New flag"} description={flag ? `${TYPES.find((t) => t.value === flag.type)?.label ?? flag.type} flag` : "Games read it by key with the Roost SDK."} footer={footer}>
-      <form id="flag-form" onSubmit={submit} className="flex flex-col gap-4 pb-4">
+    <Dialog open onClose={onClose} title={flag ? flag.key : "New flag"} description={flag ? undefined : "The game asks for it by key. Games pick up changes within minutes."} footer={footer}>
+      <form id="flag-form" onSubmit={submit} className="flex flex-col gap-4">
         <Fields d={d} set={set} isNew={!flag} />
-        {(error ?? save.error?.message) && <p className="text-xs text-danger">{error ?? save.error?.message}</p>}
+        {error ? <ErrorNote error={new Error(error)} /> : save.error && <ErrorNote error={save.error} />}
       </form>
     </Dialog>
   );

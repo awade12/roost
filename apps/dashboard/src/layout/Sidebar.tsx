@@ -1,28 +1,17 @@
 import { Logo } from "../components/ui/index.ts";
 import { useNavCounts } from "../features/issues/index.ts";
-import { useCurrentOrg, useEnvironment } from "../features/studio/index.ts";
-import { ANALYTICS_NAV, OPERATE_NAV, type NavItem } from "./nav.ts";
+import { useEnvironment } from "../features/studio/index.ts";
+import { MAIN_NAV, PLAYERS_NAV, RUN_NAV, type NavItem } from "./nav.ts";
 import { GameSwitcher } from "./sidebar/GameSwitcher.tsx";
 import { NavRow, type Counts } from "./sidebar/NavRow.tsx";
 import { SidebarFooter } from "./sidebar/SidebarFooter.tsx";
 
-function Section({
-  title,
-  items,
-  counts,
-  grow,
-}: {
-  title: string;
-  items: NavItem[];
-  counts: Counts | undefined;
-  grow?: boolean;
-}) {
+type SectionProps = { label: string; title?: string; items: NavItem[]; counts: Counts | undefined };
+
+function Section({ label, title, items, counts }: SectionProps) {
   return (
-    <nav
-      aria-label={title}
-      className={grow ? "flex flex-1 flex-col gap-px" : "flex flex-col gap-px"}
-    >
-      <span className="px-2 py-1.5 text-xs font-medium text-muted">{title}</span>
+    <nav aria-label={label} className="flex flex-col gap-0.5">
+      {title && <span className="px-2.5 pb-1.5 text-xs text-dim">{title}</span>}
       {items.map((item) => (
         <NavRow key={item.to} item={item} counts={counts} />
       ))}
@@ -31,19 +20,19 @@ function Section({
 }
 
 export function Sidebar() {
-  const org = useCurrentOrg();
   const { selected } = useEnvironment();
   const counts = useNavCounts(selected?.env.id).data;
   return (
-    <aside className="flex w-58 shrink-0 flex-col gap-3 border-r border-border bg-panel px-2.5 pt-4 pb-2.5">
-      <div className="flex h-6 items-center gap-2 px-2">
-        <Logo height={18} className="shrink-0 text-fg" />
-        <span className="text-[13px] text-faint">/</span>
-        <span className="truncate text-xs text-muted">{org?.name}</span>
+    <aside className="flex w-62 shrink-0 flex-col gap-6 overflow-y-auto p-3">
+      <div className="flex flex-col gap-3">
+        <div className="flex h-10 items-center px-2.5">
+          <Logo height={18} className="text-fg" />
+        </div>
+        <GameSwitcher />
       </div>
-      <GameSwitcher />
-      <Section title="Analytics" items={ANALYTICS_NAV} counts={counts} />
-      <Section title="Operate" items={OPERATE_NAV} counts={counts} grow />
+      <Section label="Main" items={MAIN_NAV} counts={counts} />
+      <Section label="Players" title="Players" items={PLAYERS_NAV} counts={counts} />
+      <Section label="Run the game" title="Run the game" items={RUN_NAV} counts={counts} />
       <SidebarFooter />
     </aside>
   );

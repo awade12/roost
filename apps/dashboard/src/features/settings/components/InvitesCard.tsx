@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { Button, Input, Select } from "../../../components/ui/index.ts";
+import { Button, ErrorNote, Input, Select, SettingRow, SettingsGroup } from "../../../components/ui/index.ts";
 import { formatAgo } from "../../../lib/format.ts";
 import { useInvites, useRevokeInvite, useSendInvite } from "../api/use-studio-settings.ts";
-import { Section } from "./SettingsSection.tsx";
 
 type Role = "owner" | "dev" | "viewer";
 const ROLES: { value: Role; label: string }[] = [
@@ -10,6 +9,7 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "viewer", label: "Viewer" },
   { value: "owner", label: "Owner" },
 ];
+const roleName = (role: string) => ROLES.find((r) => r.value === role)?.label ?? role;
 
 /** Owners invite people by email; the link works for 7 days and only for that address. */
 export function InvitesCard({ orgId }: { orgId: string }) {
@@ -22,27 +22,25 @@ export function InvitesCard({ orgId }: { orgId: string }) {
     e.preventDefault();
     send.mutate({ email: email.trim(), role }, { onSuccess: () => setEmail("") });
   };
+  const error = send.error ?? revoke.error;
   return (
-    <Section title="Invite people" description="They get an email with a link. They sign in with that address to join; it works for 7 days.">
+    <SettingsGroup title="Invite someone" description="They get an email with a link that works for 7 days, and join by signing in with that address.">
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <Input className="min-w-56 flex-1" type="email" placeholder="name@studio.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Select aria-label="Role" className="w-32" value={role} options={ROLES} onChange={setRole} />
-        <Button variant="primary" disabled={!email.includes("@") || send.isPending}>
+        <Input className="min-w-0 flex-[1_1_220px]" type="email" aria-label="Email address" placeholder="name@studio.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Select aria-label="Role" className="w-28" value={role} options={ROLES} onChange={setRole} />
+        <Button variant="primary" size="lg" disabled={!email.includes("@") || send.isPending}>
           {send.isPending ? "Sending…" : "Send invite"}
         </Button>
+        {send.isSuccess && !email && <span className="text-muted">Sent</span>}
       </form>
-      {send.isSuccess && !send.isPending && <p className="px-4 pb-3 text-xs text-muted">Invite sent.</p>}
-      {(send.error ?? revoke.error) && <p className="px-4 pb-3 text-xs text-danger">{(send.error ?? revoke.error)?.message}</p>}
+      {error && <ErrorNote error={error} className="px-4 py-3" />}
       {pending.data?.map((i) => (
-        <div key={i.id} className="flex h-11 items-center gap-3 px-4">
-          <span className="min-w-0 flex-1 truncate">{i.email}</span>
-          <span className="w-16 text-xs text-muted capitalize">{i.role}</span>
-          <span className="w-32 text-right text-xs text-muted">sent {formatAgo(i.createdAt)}</span>
-          <button className="w-14 text-right text-xs text-muted hover:text-danger" onClick={() => revoke.mutate(i.id)}>
-            Revoke
-          </button>
-        </div>
+        <SettingRow key={i.id} label={i.email} description={`${roleName(i.role)}, invited ${formatAgo(i.createdAt)}`}>
+          <Button variant="quietDanger" size="sm" className="-mr-2" disabled={revoke.isPending} onClick={() => revoke.mutate(i.id)}>
+            Take back
+          </Button>
+        </SettingRow>
       ))}
-    </Section>
+    </SettingsGroup>
   );
 }

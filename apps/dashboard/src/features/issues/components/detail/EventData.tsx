@@ -1,92 +1,44 @@
-import type { ReactNode } from "react";
-import { Card, CardHeader, CopyButton } from "../../../../components/ui/index.ts";
+import { Link } from "@tanstack/react-router";
+import { Block } from "../../../../components/page/Block.tsx";
+import { Facts, factsOf, Files } from "../../../../components/page/Facts.tsx";
+import { CopyButton } from "../../../../components/ui/index.ts";
+import { platformName } from "../../../../lib/format.ts";
 import type { IssueEvent } from "../../api/use-issue-events.ts";
 
-function Rows({ entries }: { entries: [string, ReactNode][] }) {
-  return (
-    <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-1.5 p-4 text-xs">
-      {entries.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="truncate text-muted">{k}</dt>
-          <dd className="min-w-0 font-mono break-all">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-const display = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
-const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
-
-function Attachments({ files }: { files: IssueEvent["attachments"] }) {
-  return (
-  <Card>
-    <CardHeader title="Attachments" />
-    {files.length === 0 ? (
-      <p className="p-4 text-xs text-muted">No files were sent with this event.</p>
-    ) : (
-      <ul className="py-1">
-        {files.map((a) => (
-          <li key={a.id} className="flex h-10 items-center gap-3 px-4 hover:bg-hover">
-            <span className="min-w-0 flex-1 truncate font-mono text-xs">{a.name}</span>
-            <span className="text-xs text-muted">{a.contentType}</span>
-            <span className="w-16 text-right font-mono text-xs text-muted">{bytes(a.size)}</span>
-            <a className="text-xs text-fg underline-offset-2 hover:underline" href={`/admin/attachments/${a.id}`} download={a.name}>
-              Download
-            </a>
-          </li>
-        ))}
-      </ul>
-    )}
-  </Card>
-  );
-}
-
-/** Everything the SDK attached to one event: device, tags, contexts, extra, files. */
+/** Everything else the SDK attached to one event: player, device, tags, contexts, extra, files. */
 export function EventData({ event }: { event: IssueEvent }) {
-  const tags = Object.entries(event.tags);
-  const contexts = Object.entries(event.contexts);
   const extra = Object.keys(event.extra).length ? JSON.stringify(event.extra, null, 2) : null;
+  const player = (
+    <Link to="/players/$playerId" params={{ playerId: event.playerId }} className="text-fg underline-offset-2 hover:underline">
+      {event.playerId}
+    </Link>
+  );
   return (
     <>
-      <Card>
-        <CardHeader title="Event" action={<CopyButton text={event.id} label="Copy ID" />} />
-        <Rows
+      <Block title={`About this ${event.kind}`} action={<CopyButton text={event.id} label="Copy ID" className="-mr-2" />}>
+        <Facts
           entries={[
-            ["Level", event.level || event.kind],
-            ["Build", event.build],
-            ["Platform", `${event.platform} ${event.osVersion}`.trim()],
-            ["Device", event.deviceModel || "—"],
-            ["Player", event.playerId],
+            ["Player", player],
             ["Session", event.sessionId],
+            ["Device", event.deviceModel || "Not sent"],
+            ["System", `${platformName(event.platform)} ${event.osVersion}`.trim()],
+            ["Severity", event.level || event.kind],
+            ["Version", event.build],
+            ...Object.entries(event.tags),
           ]}
         />
-      </Card>
-      {tags.length > 0 && (
-        <Card>
-          <CardHeader title="Tags" />
-          <div className="flex flex-wrap gap-1.5 p-4">
-            {tags.map(([k, v]) => (
-              <span key={k} className="rounded-md border border-border px-2 py-1 font-mono text-[11px]">
-                <span className="text-muted">{k}:</span> {v}
-              </span>
-            ))}
-          </div>
-        </Card>
-      )}
-      {contexts.map(([name, values]) => (
-        <Card key={name}>
-          <CardHeader title={`Context · ${name}`} />
-          <Rows entries={Object.entries(values).map(([k, v]) => [k, display(v)])} />
-        </Card>
+        {event.attachments.length > 0 && <Files files={event.attachments} />}
+      </Block>
+      {Object.entries(event.contexts).map(([name, values]) => (
+        <Block key={name} title={name}>
+          <Facts entries={factsOf(values)} />
+        </Block>
       ))}
       {extra && (
-        <Card>
-          <CardHeader title="Extra" action={<CopyButton text={extra} label="Copy JSON" />} />
-          <pre className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5">{extra}</pre>
-        </Card>
+        <Block title="Extra data" action={<CopyButton text={extra} label="Copy" className="-mr-2" />}>
+          <pre className="max-h-80 overflow-auto rounded-[10px] border border-border bg-bg px-4 py-3 font-mono text-xs leading-5 text-soft">{extra}</pre>
+        </Block>
       )}
-      <Attachments files={event.attachments} />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { ALL_FEATURES } from "@roost/setup";
 import { useState } from "react";
-import { Dialog } from "../../components/ui/index.ts";
+import { Dialog, ErrorNote } from "../../components/ui/index.ts";
 import { useCreateKey, type Game } from "../studio/index.ts";
 import { SetupOptions } from "./components/SetupOptions.tsx";
 import { SetupPreview } from "./components/SetupPreview.tsx";
@@ -21,7 +21,7 @@ export function SetupDialog({ orgId, game, onClose }: { orgId: string; game: Gam
     <Dialog open onClose={onClose} size="lg" title={`Set up ${game.name} in your game`} description="Hand these to your coding agent, or follow them yourself. Nothing here is saved.">
       <div className="flex flex-col gap-5 pb-5">
         <SetupOptions game={game} choice={choice} onChange={setChoice} onCreateKey={makeKey} creatingKey={createKey.isPending} />
-        {createKey.error && <p className="text-xs text-danger">{createKey.error.message}</p>}
+        {createKey.error && <ErrorNote error={createKey.error} />}
         <SetupPreview files={files} />
       </div>
     </Dialog>

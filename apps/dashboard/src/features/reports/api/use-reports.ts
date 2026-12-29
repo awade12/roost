@@ -50,6 +50,7 @@ export function useSetReportStatus(reportId: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["report", reportId] }),
         queryClient.invalidateQueries({ queryKey: ["reports"] }),
+        queryClient.invalidateQueries({ queryKey: ["nav-counts"] }),
       ]),
   });
 }

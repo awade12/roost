@@ -59,7 +59,7 @@ lines filled in, for a coding agent to follow.
 ## Manage a game from code
 
 Everything you can set up in the dashboard for a game you can also keep in its repo. Use a
-**server key** (`rk_server_…`, made under Settings → Games & keys); it never ships in a build.
+**server key** (`rk_server_…`, made under Settings → Games and keys); it never ships in a build.
 
 ```jsonc
 // roost.config.json (or roost.config.ts exporting `config`)

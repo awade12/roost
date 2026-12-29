@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Input } from "../../../../components/ui/index.ts";
+import { Button, ErrorNote, Input } from "../../../../components/ui/index.ts";
 import { useCreateGame } from "../../api/use-studio-mutations.ts";
 
 /** Inline "new game" form. A game starts with production and development environments. */
@@ -28,11 +28,11 @@ export function CreateGameForm({ orgId, onDone }: { orgId: string; onDone?: () =
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <Button variant="primary" disabled={create.isPending || !name.trim()}>
+        <Button variant="primary" size="lg" disabled={create.isPending || !name.trim()}>
           {create.isPending ? "Creating…" : "Create game"}
         </Button>
       </div>
-      {create.error && <p className="text-xs text-danger">{create.error.message}</p>}
+      {create.error && <ErrorNote error={create.error} />}
     </form>
   );
 }

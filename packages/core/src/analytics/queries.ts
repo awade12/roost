@@ -79,3 +79,25 @@ export async function hasEvents(ch: Clickhouse, params: Params): Promise<boolean
   );
   return Number(row?.n ?? 0) > 0;
 }
+
+export type NewestBuildRow = { build: string; day: string; first_day: string };
+
+/**
+ * The most recently arrived build that players really use, with the first day it was seen.
+ * The 5% share of last week's players keeps test builds and stragglers from counting.
+ */
+export function newestBuild(ch: Clickhouse, params: Params) {
+  return rows<NewestBuildRow>(
+    ch,
+    `WITH
+      (SELECT uniqExact(player_id) FROM events WHERE environment_id = {env:UUID} AND occurred_at >= now() - INTERVAL 7 DAY) AS active,
+      (SELECT min(toDate(occurred_at)) FROM events WHERE environment_id = {env:UUID}) AS first_day
+    SELECT build, min(toDate(occurred_at)) AS day, first_day
+    FROM events
+    WHERE environment_id = {env:UUID} AND build != ''
+    GROUP BY build
+    HAVING uniqExactIf(player_id, occurred_at >= now() - INTERVAL 7 DAY) >= greatest(active * 0.05, 1)
+    ORDER BY min(occurred_at) DESC LIMIT 1`,
+    params,
+  );
+}

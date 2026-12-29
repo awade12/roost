@@ -57,7 +57,6 @@ export const IssuesIcon = () => (
 export const ReportsIcon = () => (
   <Icon>
     <path d="M2.5 3.5h11v7.5H7.2l-3 2.5v-2.5H2.5z" />
-    <path d="M6.5 9V5.5h3.2l-.8 1 .8 1H6.5" strokeWidth="1.1" />
   </Icon>
 );
 export const AiIcon = () => (
@@ -67,8 +66,7 @@ export const AiIcon = () => (
 );
 export const ConfigIcon = () => (
   <Icon>
-    <rect x="2" y="4" width="12" height="8" rx="4" />
-    <circle cx="10" cy="8" r="2" fill="currentColor" />
+    <path d="M3.5 14V2.5h9l-2 3 2 3h-9" />
   </Icon>
 );
 export const UpdatesIcon = () => (
@@ -97,8 +95,13 @@ export const AlertsIcon = () => (
 
 export const SettingsIcon = () => (
   <Icon>
-    <circle cx="8" cy="8" r="2.2" />
-    <circle cx="8" cy="8" r="4.6" />
-    <path d="M8 1.5v1.9M8 12.6v1.9M1.5 8h1.9M12.6 8h1.9M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" />
+    <path d="M1.8 5.5h7.4M12.8 5.5h1.4M1.8 10.5h1.4M6.8 10.5h7.4" />
+    <circle cx="11" cy="5.5" r="1.8" />
+    <circle cx="5" cy="10.5" r="1.8" />
+  </Icon>
+);
+export const SidebarIcon = () => (
+  <Icon>
+    <path d="M2.5 3h11v10h-11zM6.5 3v10" />
   </Icon>
 );

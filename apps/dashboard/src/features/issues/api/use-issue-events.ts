@@ -19,6 +19,8 @@ export function useIssueEvent(issueId: string, eventId: string | null) {
   return useQuery({
     queryKey: ["issue-event", issueId, eventId],
     enabled: eventId !== null,
+    // Keep the last event up while the next loads, so stepping through them doesn't make the page jump.
+    placeholderData: (previous, query) => (query?.queryKey[1] === issueId ? previous : undefined),
     queryFn: async () => {
       const res = await adminApi.issues[":issueId"].events[":eventId"].$get({ param: { issueId, eventId: eventId ?? "" } });
       if (!res.ok) throw await apiError(res);

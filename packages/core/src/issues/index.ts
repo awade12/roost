@@ -1,4 +1,4 @@
-export { getAttachment, listAttachments, saveAttachment } from "./attachments/attachments.ts";
+export { firstImages, getAttachment, listAttachments, saveAttachment } from "./attachments/attachments.ts";
 export { addComment, deleteComment, listActivity } from "./collab/activity.ts";
 export { createLabel, deleteLabel, getLabel, LABEL_COLORS, labelsForIssues, listLabels, setIssueLabel, type LabelColor } from "./collab/labels.ts";
 export { culprit, fingerprint, normalize, topFrames } from "./grouping/fingerprint.ts";

@@ -184,7 +184,7 @@ and ClickHouse (they create their own rows and clean up), not mocks. SDK tests r
 ### Dashboard pages
 Overview · Events explorer · Retention · Funnels · Players (lookup) ·
 AI (templates editor, usage + cost) · Issues (list, detail with breadcrumbs,
-stack, affected builds) · Reports inbox · Config & flags · Settings
+stack, affected builds) · Reports inbox · Config and flags · Settings
 (games, environments, keys, members, integrations).
 
 ## SDKs

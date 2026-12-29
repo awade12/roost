@@ -1,6 +1,7 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { adminApi } from "../../../lib/api.ts";
 import { apiError } from "../../../lib/api-error.ts";
+import { keepWithin } from "../../../lib/query-client.ts";
 
 export type Range = "1h" | "24h" | "7d" | "30d";
 
@@ -47,7 +48,7 @@ export function useEventStream(environmentId: string, q: EventQuery) {
     queryKey: ["events", environmentId, q],
     enabled: Boolean(environmentId),
     initialPageParam: null as Cursor,
-    placeholderData: keepPreviousData,
+    placeholderData: keepWithin(environmentId),
     queryFn: async ({ pageParam }) => {
       const query = {
         ...toQuery(q),
@@ -72,7 +73,7 @@ export function useEventSeries(environmentId: string, q: EventQuery) {
   return useQuery({
     queryKey: ["event-series", environmentId, q],
     enabled: Boolean(environmentId),
-    placeholderData: keepPreviousData,
+    placeholderData: keepWithin(environmentId),
     queryFn: async () => {
       const res = await adminApi.environments[":environmentId"].events.series.$get({
         param: { environmentId },

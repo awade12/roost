@@ -117,6 +117,13 @@ describe.skipIf(!ready)("GET /admin/environments/:id/overview (integration)", ()
     expect(topEvents).toContainEqual({ name: "shop_open", count: 1 });
   });
 
+  it("marks the day the newest build arrived, but not the build the game started with", async () => {
+    expect((await overview()).release).toBeNull();
+    await ch.insert({ table: "events", format: "JSONEachRow", values: [{ ...event("c", 1), build: "1.1.0" }] });
+    const { release, days } = await overview("?days=7");
+    expect(release).toEqual({ build: "1.1.0", day: days.at(-2)?.day });
+  });
+
   it("rejects an invalid range and other people's environments", async () => {
     expect((await app.request(`/admin/environments/${envId}/overview?days=5`, { headers: { cookie } })).status).toBe(400);
     const stranger = await signIn(app, mailer, `stranger-${run}@test.roost`);

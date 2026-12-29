@@ -32,7 +32,7 @@ export function NewKeyDialog({ rawKey, kind, onClose }: Props) {
         inputClassName="text-xs"
         className="pr-1"
         suffix={
-          <Button className="h-7" onClick={() => void copy()}>
+          <Button size="sm" onClick={() => void copy()}>
             {copied ? "Copied" : "Copy"}
           </Button>
         }

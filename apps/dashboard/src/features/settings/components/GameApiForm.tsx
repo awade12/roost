@@ -1,8 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Input, Select, Switch } from "../../../components/ui/index.ts";
+import { DefaultHint, Input, SaveBar, Select, SettingRow, SettingsGroup, Switch } from "../../../components/ui/index.ts";
 import type { GameSettings, GameSettingsData } from "../api/use-game-settings.ts";
 import { useSaveGameSettings } from "../api/use-game-settings.ts";
-import { DefaultHint, Row, SaveBar, Section } from "./SettingsSection.tsx";
 
 const RESOLVE_OPTIONS = [0, 1, 3, 7, 14, 30, 90].map((d) => ({
   value: String(d),
@@ -23,7 +22,7 @@ export function GameApiForm({ gameId, data }: { gameId: string; data: GameSettin
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form onSubmit={submit} className="flex flex-col gap-10">
       <ApiSection form={form} set={set} defaults={defaults} canEdit={canEdit} />
       <IssuesSection
         form={form}
@@ -40,7 +39,7 @@ export function GameApiForm({ gameId, data }: { gameId: string; data: GameSettin
               onReset={() => setForm(data.settings)}
             />
           ) : (
-            <p className="px-4 py-3 text-xs text-muted">Only owners can change these.</p>
+            <p className="px-4 py-3 text-muted">Only owners can change these.</p>
           )
         }
       />
@@ -53,16 +52,16 @@ type SectionProps = { form: GameSettings; set: Setter; defaults: GameSettings; c
 
 function ApiSection({ form, set, defaults, canEdit }: SectionProps) {
   return (
-    <Section
+    <SettingsGroup
       title="Game API"
       description="How builds of this game talk to Roost. Changes apply within 30 seconds."
     >
-      <Row
+      <SettingRow
         label="Accept data from games"
         description={
           form.api.enabled
-            ? "Events, crash reports and AI calls are accepted."
-            : "Paused: every call gets 403 and SDKs drop the data. Use for abuse or a runaway build."
+            ? "Events, crashes, reports and AI calls come in."
+            : "Paused. Every call is refused and the game drops what it had to send. For abuse or a build gone wild."
         }
       >
         <Switch
@@ -72,10 +71,10 @@ function ApiSection({ form, set, defaults, canEdit }: SectionProps) {
           disabled={!canEdit}
           onChange={(enabled) => set("api", { enabled })}
         />
-      </Row>
-      <Row
-        label="Rate limit per key"
-        description="Requests a minute from one API key before it gets rate_limited. SDKs batch, so a player sends a few a minute."
+      </SettingRow>
+      <SettingRow
+        label="Calls per key"
+        description="How often one key may call Roost. A player sends a few a minute, so this covers many players."
       >
         <DefaultHint
           value={defaults.api.requestsPerMinute}
@@ -83,7 +82,6 @@ function ApiSection({ form, set, defaults, canEdit }: SectionProps) {
           onReset={() => set("api", { requestsPerMinute: defaults.api.requestsPerMinute })}
         />
         <Input
-          mono
           type="number"
           min={10}
           max={100000}
@@ -94,8 +92,8 @@ function ApiSection({ form, set, defaults, canEdit }: SectionProps) {
           value={form.api.requestsPerMinute}
           onChange={(e) => set("api", { requestsPerMinute: Number(e.target.value) })}
         />
-      </Row>
-    </Section>
+      </SettingRow>
+    </SettingsGroup>
   );
 }
 
@@ -107,10 +105,10 @@ function IssuesSection({
   footer,
 }: SectionProps & { footer: ReactNode }) {
   return (
-    <Section title="Issues" description="How crash and error reports become issues.">
-      <Row
-        label="Grouping depth"
-        description="Top in-app stack frames that must match for two reports to be the same issue. Fewer merges more; more splits more. Only new reports are affected."
+    <SettingsGroup title="Issues" description="How crash and error reports become issues.">
+      <SettingRow
+        label="What counts as the same issue"
+        description="How many lines of the stack trace must match for two crashes to be the same issue. Fewer merges more of them. Only counts for new crashes."
       >
         <DefaultHint
           value={defaults.issues.groupingFrames}
@@ -118,26 +116,24 @@ function IssuesSection({
           onReset={() => set("issues", { groupingFrames: defaults.issues.groupingFrames })}
         />
         <Input
-          mono
           type="number"
           min={1}
           max={10}
           className="w-40"
           inputClassName="text-right"
-          suffix="frames"
+          suffix="lines"
           disabled={!canEdit}
           value={form.issues.groupingFrames}
           onChange={(e) => set("issues", { groupingFrames: Number(e.target.value) })}
         />
-      </Row>
-      <Row
-        label="Auto-resolve"
-        description="Resolve issues with no new reports for a while. If one comes back it reopens as a regression."
+      </SettingRow>
+      <SettingRow
+        label="Mark as fixed by itself"
+        description="Issues nobody has run into for a while. If one happens again, it reopens."
       >
         <Select
-          aria-label="Auto-resolve"
+          aria-label="Mark as fixed by itself"
           className="w-40"
-          align="end"
           disabled={!canEdit}
           value={String(form.issues.autoResolveDays)}
           options={
@@ -153,8 +149,8 @@ function IssuesSection({
           }
           onChange={(v) => set("issues", { autoResolveDays: Number(v) })}
         />
-      </Row>
+      </SettingRow>
       {footer}
-    </Section>
+    </SettingsGroup>
   );
 }
