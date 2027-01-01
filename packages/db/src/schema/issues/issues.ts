@@ -27,6 +27,8 @@ export const issues = pgTable(
     status: issueStatus("status").notNull().default("unresolved"),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
+    /** When the server last received one (the two above are the players' clocks). Null = not since this was added. */
+    lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
     firstBuild: text("first_build").notNull(),
     lastBuild: text("last_build").notNull(),
     /** Set when a resolved issue happens again. Cleared when it's resolved again. */

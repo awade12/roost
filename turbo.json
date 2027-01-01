@@ -3,7 +3,9 @@
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "typecheck": {},
-    "test": {},
+    "test": {
+      "env": ["DATABASE_URL", "CLICKHOUSE_*", "AUTH_SECRET", "EMAIL_*", "SMTP_URL", "S3_*"]
+    },
     "dev": { "cache": false, "persistent": true }
   }
 }

@@ -21,6 +21,9 @@ export function createClickhouse(env: ClickhouseEnv) {
       // server-side; waiting means a 202 still means "stored".
       async_insert: 1,
       wait_for_async_insert: 1,
+      // ClickHouse's own query log keeps each query with its parameters filled in, player ids
+      // included, and never expires by default. That would outlive a game's retention setting.
+      log_queries: 0,
     },
   });
 }

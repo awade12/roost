@@ -1,0 +1,7 @@
+#!/bin/sh
+[ "${FAKE_PG:-ok}" = fail ] && { echo "half a dump"; exit 1; }
+echo "-- PostgreSQL database dump"
+echo "COPY public.users (id, email, created_at) FROM stdin;"
+[ "${FAKE_PG:-ok}" = empty ] || echo "1	someone	2026-01-01"
+echo "\\."
+[ "${FAKE_PG:-ok}" = cut ] || echo "-- PostgreSQL database dump complete"

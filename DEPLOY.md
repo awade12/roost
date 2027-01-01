@@ -143,18 +143,54 @@ roost run --rm backup list
 roost logs backup            # the nightly runs; a failed night logs FAILED and retries tomorrow
 ```
 
-**Retention.** The job never deletes anything. Expire old backups with an S3 lifecycle rule on
-the prefix. With the AWS CLI in the backup image (this replaces any lifecycle rules the bucket
-already has):
+### Retention
+
+By default every backup is kept. To delete old ones, first see what would go (this deletes nothing):
 
 ```bash
-roost run --rm --entrypoint sh backup -c 'aws --endpoint-url "$S3_ENDPOINT" s3api \
-  put-bucket-lifecycle-configuration --bucket "$S3_BUCKET" --lifecycle-configuration \
-  "{\"Rules\":[{\"ID\":\"roost-backups\",\"Status\":\"Enabled\",\"Filter\":{\"Prefix\":\"$BACKUP_PREFIX/\"},\"Expiration\":{\"Days\":30}}]}"'
+roost run --rm backup preview-prune 30
 ```
 
-On AWS, R2 or B2 you can set the same rule in their console instead. ClickHouse backups are
-full copies each night, so keep the window as short as you're comfortable with.
+Then set `BACKUP_KEEP_DAYS=30` and run `roost up -d`. On Coolify, run `roost-backup preview-prune 30`
+in the `backup` container's terminal, then add the variable and redeploy. Old backups go after the
+next nightly backup, and only if that one is complete and its Postgres dump has data in it. The
+newest 3 complete backups always stay, and nothing outside Roost's own backup names under
+`BACKUP_PREFIX` is touched. If deleting fails, the log says `PRUNE FAILED` and the next night tries
+again. Don't also set an S3 lifecycle rule on the prefix: it doesn't check that newer backups work.
+
+**How long player data really lasts.** With a game set to 90 days (dashboard, Settings → Games and keys) and
+`BACKUP_KEEP_DAYS=30`:
+
+| Where | Longest |
+|---|---|
+| Live databases and files | 90 days. The clean-up starts a day early and runs every 6 hours |
+| Backups | 31 more days: 30, plus up to a day until the next nightly backup |
+| **In total** | **about 121 days** |
+
+That holds while the worker and the nightly backup run. If either keeps failing, data stays longer,
+so look into `some old player data could not be removed` (worker) and `FAILED` (backup) in the logs. Someone who leaves
+a sign-up list is gone from the live database at once, and from backups within 31 days.
+
+Roost can't delete copies it doesn't make: server snapshots, `rclone` copies, older versions in a
+bucket with versioning on, and alerts already sent to Discord, Slack, Linear or email. Keep those
+no longer than your privacy page promises.
+
+**ClickHouse's own logs.** Before this version ClickHouse also logged the text of every query, player
+ids included, with no expiry. New ones aren't logged. Clear the old ones once after upgrading; this
+can't be undone, and removes only ClickHouse's diagnostics, not Roost's data. See which tables exist:
+
+```bash
+roost exec clickhouse sh -c 'clickhouse-client -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -q "SHOW TABLES FROM system"' | grep -E '^(query|text)_log'
+```
+
+Then, for `query_log`, `text_log` and any numbered copy such as `query_log_0`:
+
+```bash
+roost exec clickhouse sh -c 'clickhouse-client -u "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" -q "TRUNCATE TABLE IF EXISTS system.query_log"'
+```
+
+A query that fails is still written to the server's log file, which is emptied when the container is
+recreated.
 
 ### Restore
 
@@ -172,6 +208,16 @@ The Postgres and ClickHouse stamps of one run match; restore both from the same 
 and their events line up. The restore checks that the dump exists before dropping anything.
 On a new server: set up `.env` with the **same** `AUTH_SECRET` and `S3_*` values,
 `roost up -d postgres clickhouse s3`, then the restore commands above, then `roost up -d`.
+
+**A restore brings back what was deleted since that backup**, people included. Afterwards:
+
+1. Check each game's player data setting. It goes back to what it was that night, which may be
+   "Forever". Set it again if so.
+2. The next clean-up (within 6 hours) removes old player data again. Nothing to do.
+3. People who left a sign-up list after that backup are on it again. Delete them before emailing
+   anyone. If the old database still works, download the list as CSV before restoring, so you can
+   compare.
+4. Anyone you deleted by hand on request has to be deleted again.
 
 ## Automatic deploys
 

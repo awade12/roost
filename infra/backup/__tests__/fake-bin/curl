@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+// Stands in for ClickHouse: BACKUP … TO S3 writes the files itself.
+import fs from "node:fs";
+import path from "node:path";
+const mode = process.env.FAKE_CH ?? "ok";
+if (mode === "fail") process.exit(22);
+const dest = new URL(/TO S3\('([^']+)'/.exec(fs.readFileSync(0, "utf8"))[1]).pathname;
+const dir = path.join(process.env.FAKE_S3, dest);
+fs.mkdirSync(path.join(dir, "data"), { recursive: true });
+fs.writeFileSync(path.join(dir, "data/events.bin"), "rows");
+if (mode !== "incomplete") fs.writeFileSync(path.join(dir, ".backup"), mode === "empty" ? "" : "<config/>");

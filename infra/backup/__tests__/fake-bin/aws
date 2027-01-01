@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+// Stands in for the AWS CLI calls backup.sh makes, over a folder ($FAKE_S3/<bucket>/<key>).
+import fs from "node:fs";
+import path from "node:path";
+
+const args = process.argv.slice(2);
+if (args[0] === "--endpoint-url") args.splice(0, 2);
+const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const root = process.env.FAKE_S3;
+const fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
+const broken = (process.env.FAKE_S3_FAIL ?? "").split(",").filter(Boolean);
+fs.appendFileSync(path.join(root, "calls.log"), args.join(" ") + "\n");
+if (broken.some((b) => args.join(" ").includes(b))) fail("fake storage error");
+
+const keys = (bucket) => {
+  const dir = path.join(root, bucket);
+  return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(dir, path.join(f.parentPath, f.name))).sort();
+};
+const print = (found) => console.log(found.length ? found.join("\t") : "None");
+const parse = (url) => url.replace("s3://", "").match(/^([^/]+)\/(.*)$/).slice(1);
+
+if (args[1] === "head-bucket") process.exit(0);
+if (args[1] === "head-object") {
+  const file = path.join(root, opt("--bucket"), opt("--key"));
+  if (!fs.existsSync(file)) fail("404");
+  console.log(fs.statSync(file).size);
+} else if (args[1] === "list-objects-v2") {
+  const prefix = opt("--prefix");
+  const found = keys(opt("--bucket")).filter((k) => k.startsWith(prefix));
+  if (opt("--delimiter")) print([...new Set(found.filter((k) => k.slice(prefix.length).includes("/")).map((k) => prefix + k.slice(prefix.length).split("/")[0] + "/"))]);
+  else print(found);
+} else if (args[0] === "s3" && args[1] === "cp") {
+  const [from, to] = args.slice(-2);
+  const [bucket, key] = parse(to);
+  fs.mkdirSync(path.dirname(path.join(root, bucket, key)), { recursive: true });
+  fs.copyFileSync(from, path.join(root, bucket, key));
+  if (process.env.FAKE_TRUNCATE) fs.truncateSync(path.join(root, bucket, key), 5);
+} else if (args[0] === "s3" && args[1] === "rm") {
+  const [bucket, key] = parse(args.at(-1));
+  const gone = args.includes("--recursive") ? keys(bucket).filter((k) => k.startsWith(key)) : [key];
+  for (const k of gone) fs.rmSync(path.join(root, bucket, k), { force: true });
+} else fail(`fake aws: unexpected call: ${args.join(" ")}`);

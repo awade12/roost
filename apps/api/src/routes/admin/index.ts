@@ -8,6 +8,7 @@ import { authRoutes, meRoutes } from "./auth/index.ts";
 import { configAdminRoutes } from "./config/index.ts";
 import { integrationRoutes } from "./integrations/index.ts";
 import { collabRoutes, eventRoutes, issueRoutes, linearRoutes } from "./issues/index.ts";
+import { playerDataRoutes } from "./player-data/index.ts";
 import { reportAdminRoutes } from "./reports/index.ts";
 import { debugFileAdminRoutes, gameSettingsRoutes, inviteRoutes, studioSettingsRoutes } from "./settings/index.ts";
 import { signupAdminRoutes } from "./signups/index.ts";
@@ -44,6 +45,7 @@ export function adminRoutes(deps: AppDeps) {
     .route("/", linearRoutes(deps))
     .route("/", integrationRoutes(deps))
     .route("/", gameSettingsRoutes(deps))
+    .route("/", playerDataRoutes(deps))
     .route("/", studioSettingsRoutes(deps))
     .route("/", alertChannelRoutes(deps))
     .route("/", alertRuleRoutes(deps))

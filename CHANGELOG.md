@@ -10,6 +10,10 @@ Rules: see "Changelog" in `SPEC.md`.
 ## [Unreleased]
 
 ### Added
+- **dashboard** Player data setting for each game (Settings → Games and keys): keep it forever (the default) or delete it once it's 60, 90, 180, 365 or 730 days old. Owners only. It shows how much would be deleted for good before you confirm.
+- **api** `GET`/`PUT /admin/games/:gameId/player-data` read and set how many days a game keeps player data (32 to 3650, or `null` for forever), and `GET /admin/games/:gameId/player-data/preview?days=` counts what a setting would delete.
+- **worker** Every 6 hours, deletes old player data of games with a limit: events, crashes, crash dumps, problem reports with their files, and AI call logs. Age counts from when the server received it. Off until an owner sets a limit. See SPEC.md, "Player data retention".
+- **infra** `BACKUP_KEEP_DAYS` deletes backups older than that many days, after a new backup has been checked. Unset keeps them all, as before; the newest 3 complete backups always stay. `roost-backup preview-prune <days>` lists what would go. See DEPLOY.md, "Retention".
 - **api** Test sign-ups: `POST /v1/signups {email, phone?, otherGames?}` with a client key adds someone to that game environment's own test list and emails them a link to confirm. The answer is the same whether or not they were already on it. Every email has a link to leave, which deletes the person. Needs `DASHBOARD_URL`. See README, "Test sign-ups from a website". Additive. ([#16](https://github.com/awade12/roost/pull/16))
 - **dashboard** Sign-ups page: each game's test list, with search, filters for status and phone, marking people as invited, deleting them, and a CSV download of what's shown. ([#16](https://github.com/awade12/roost/pull/16))
 - **worker** Sign-ups nobody confirmed are deleted after 7 days. ([#16](https://github.com/awade12/roost/pull/16))
@@ -143,6 +147,7 @@ Rules: see "Changelog" in `SPEC.md`.
 - **dashboard** Segmented controls inside forms no longer submit the form when clicked.
 
 ### Security
+- **infra** ClickHouse no longer copies player ids into its own query logs, which never expired. Logs written before this upgrade need clearing once: see DEPLOY.md, "Retention".
 - **api** SDK downloads under `/sdk` need a valid Roost key (any unrevoked client or server key): `?key=` on the npm URL, or Cargo's registry login (`auth-required`, `credential-provider = ["cargo:token"]`). Only the version info page and Cargo's `config.json` are open; they hold no code. Revoking a key stops its downloads.
 - **api** Alert webhook URLs are encrypted at rest like integration keys and never returned; the dashboard shows only the host and last 4 characters. Discord and Slack URLs must be the provider's webhook endpoint, and others must be https. Test sends go only to the person testing.
 - **api** Sign-in codes expire after 10 minutes, work once, die after 5 wrong tries, and only the newest code works. They are stored as an HMAC, never in plain text, and never logged.
