@@ -18,6 +18,7 @@ import {
   SettingsLayout,
   StudioPage,
 } from "./features/settings/index.ts";
+import { SignupsPage } from "./features/signups/index.ts";
 import { GamesPage } from "./features/studio/index.ts";
 import { AppShell } from "./layout/AppShell.tsx";
 import { ALL_NAV } from "./layout/nav.ts";
@@ -86,6 +87,7 @@ const playerRoute = createRoute({
   },
 });
 const retentionRoute = createRoute({ getParentRoute: () => rootRoute, path: "/retention", component: RetentionPage });
+const signupsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/signups", component: SignupsPage });
 const reportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reports",
@@ -132,6 +134,7 @@ export const router = createRouter({
     eventsRoute,
     retentionRoute,
     playersRoute,
+    signupsRoute,
     configRoute,
     inviteRoute,
     playerRoute,

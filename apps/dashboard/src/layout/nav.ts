@@ -11,6 +11,7 @@ import {
   ReportsIcon,
   RetentionIcon,
   SettingsIcon,
+  SignupsIcon,
   UpdatesIcon,
 } from "../components/icons/nav-icons.tsx";
 
@@ -37,6 +38,7 @@ export const PLAYERS_NAV: NavItem[] = [
   { to: "/events", label: "Events", icon: EventsIcon, blurb: "" },
   { to: "/retention", label: "Retention", icon: RetentionIcon, blurb: "" },
   { to: "/players", label: "Look up a player", icon: PlayersIcon, blurb: "" },
+  { to: "/signups", label: "Sign-ups", icon: SignupsIcon, blurb: "" },
 ];
 
 export const RUN_NAV: NavItem[] = [
