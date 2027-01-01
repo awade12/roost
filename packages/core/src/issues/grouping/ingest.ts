@@ -16,6 +16,7 @@ async function touch(tx: Tx, existing: typeof issues.$inferSelect, at: Date, bui
     .update(issues)
     .set({
       lastSeenAt: at > existing.lastSeenAt ? at : existing.lastSeenAt,
+      lastReceivedAt: new Date(),
       lastBuild: build,
       ...(regressed ? { status: "unresolved" as const, regressedAt: new Date(), resolvedAt: null } : {}),
     })
@@ -25,12 +26,14 @@ async function touch(tx: Tx, existing: typeof issues.$inferSelect, at: Date, bui
   }
 }
 
+/** Serializes issue changes per environment: numbers don't collide, and the clean-up can't delete an issue a crash is joining. */
+export const lockIssues = (tx: Tx, environmentId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${environmentId}))`);
+
 async function upsertIssue(db: Db, environmentId: string, crash: Crash, context: EventContext, frameCount: number): Promise<string> {
   const fp = fingerprint(crash, frameCount);
   const at = new Date(crash.ts);
   return db.transaction(async (tx) => {
-    // Serializes issue creation per environment so issue numbers don't collide.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${environmentId}))`);
+    await lockIssues(tx, environmentId);
     const [existing] = await tx
       .select()
       .from(issues)
@@ -56,6 +59,7 @@ async function upsertIssue(db: Db, environmentId: string, crash: Crash, context:
         culprit: culprit(crash),
         firstSeenAt: at,
         lastSeenAt: at,
+        lastReceivedAt: new Date(),
         firstBuild: context.build,
         lastBuild: context.build,
       })
