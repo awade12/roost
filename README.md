@@ -93,6 +93,40 @@ per environment). The same server key works with the HTTP API directly:
   history, per-call options within the template's bounds, and `stream: true`.
 - `PUT /v1/debug-files/breakpad` and `/v1/debug-files/sourcemaps` (`pnpm upload:debug-files`)
 
+## Test sign-ups from a website
+
+Any game's website can collect people who want to test the game. Each game environment has its own
+list, under **Sign-ups** in the dashboard. Use that environment's **client key** (it's fine in a public page):
+
+```js
+const res = await fetch("https://roost.example.com/v1/signups", {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-roost-key": "rk_client_…" },
+  body: JSON.stringify({
+    email: "you@example.com",
+    phone: "iphone", // or "android"; leave it out if the game isn't on phones
+    otherGames: false, // true only if they ticked a separate box to hear about your other games
+    website: "", // the value of a hidden field, see below
+  }),
+});
+```
+
+| Answer | Means | Tell the person |
+| --- | --- | --- |
+| `202` `{"received":1}` | Accepted. The same whether or not they were already on the list | Check your inbox to confirm |
+| `400` | The email or another field isn't valid | Check your email address |
+| `429` | Too many tries from this connection | Try again in a few minutes |
+| `401`, `403`, `413`, `500`, `503` | Wrong key, game paused, too large, or a server problem | Try again later |
+
+Errors look like `{"error":{"code","message"}}`. People are only on the list once they open the emailed
+link and press the button, so say "check your inbox", not "you're on the list".
+
+Add a text field named `website` that people can't see (off screen, `tabindex="-1"`, `autocomplete="off"`,
+`aria-hidden="true"` on its wrapper) and send its value. Bots fill it in, and those sign-ups are dropped.
+
+Sign-ups nobody confirms are deleted after 7 days. Every email has a link to leave the list, which
+deletes the person. Emails come from `EMAIL_FROM`, and their links use `DASHBOARD_URL`.
+
 ## Agents (MCP)
 
 Roost is an [MCP](https://modelcontextprotocol.io) server at `/mcp`, so Claude Code, Claude Desktop or any

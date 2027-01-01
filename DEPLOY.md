@@ -30,7 +30,7 @@ Edit `.env`. Lines marked `[deploy]` in the file need real values:
 | Variable | What to put |
 | --- | --- |
 | `ROOST_DOMAIN` | `roost.example.com` (no scheme). Caddy gets the certificate for it. |
-| `DASHBOARD_URL` | `https://roost.example.com`. Used in emails, alerts and Linear links. |
+| `DASHBOARD_URL` | `https://roost.example.com`. Used in emails, alerts and Linear links. Test sign-ups need it. |
 | `AUTH_SECRET` | `openssl rand -hex 32`. Shared by API and worker. Keep it: saved alert webhook URLs and Linear keys are encrypted with it. |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 24` (hex, because it goes into a connection URL). |
 | `CLICKHOUSE_PASSWORD` | `openssl rand -hex 24`. |

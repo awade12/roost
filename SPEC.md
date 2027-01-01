@@ -184,7 +184,7 @@ and ClickHouse (they create their own rows and clean up), not mocks. SDK tests r
 ### Dashboard pages
 Overview · Events explorer · Retention · Funnels · Players (lookup) ·
 AI (templates editor, usage + cost) · Issues (list, detail with breadcrumbs,
-stack, affected builds) · Reports inbox · Config and flags · Settings
+stack, affected builds) · Reports inbox · Sign-ups · Config and flags · Settings
 (games, environments, keys, members, integrations).
 
 ## SDKs
@@ -315,7 +315,28 @@ Self-hosted server for the Expo Updates protocol, replacing EAS Update.
 - Tied into the rest: adoption per update in analytics, crash rate per update ID
   in Issues, auto-pause a rollout when its crash rate spikes.
 
-### 8. Later
+### 8. Test sign-ups (v1)
+One sign-up list per game environment, for the form on each game's website. Lists are never shared
+or merged: hearing about other games is its own opt-in (`otherGames`).
+- `POST /v1/signups {email, phone?, otherGames?}` with a client key, which decides the game and
+  environment. Client keys are public, so this is an open endpoint: 10 tries per 15 minutes per IP
+  (an IPv6 /64 counts as one), 5 an hour per email, at most one email a minute and three a day per
+  address, and a hidden `website` field that drops bots.
+- The answer is always `202 {"received":1}`, whether or not the email is listed, a limit on that email
+  was reached, or a bot was dropped. The email goes out after the answer so its timing gives nothing
+  away either. Someone already confirmed gets a "you're already on the list" email instead.
+- Email confirmation: a 256-bit token, stored hashed, valid for 3 days; a new one replaces the old.
+  Sent inline by the API, like sign-in codes. `GET /v1/signups/confirm/:token` shows a page with a
+  button and changes nothing (mail scanners open links); the button's `POST` confirms.
+- Every email has `/v1/signups/leave/:token`, which deletes the person the same way. That token is the
+  row id signed with `AUTH_SECRET`, so it never expires; changing the secret breaks old leave links.
+- Links point at `DASHBOARD_URL`, never at the request's Host header, which a caller could forge.
+- Sign-ups never confirmed are deleted by the worker after 7 days. Raw IPs aren't stored; emails and
+  tokens are never logged.
+- Dashboard: search, filter, mark as invited, delete, download as CSV. Viewers can read the list;
+  the rest needs dev. Not available over `/v1/query` or MCP.
+
+### 9. Later
 - Cloud saves (versioned, conflict detection).
 - Leaderboards.
 - Push notifications (Expo push service for mobile).

@@ -10,6 +10,7 @@ import { integrationRoutes } from "./integrations/index.ts";
 import { collabRoutes, eventRoutes, issueRoutes, linearRoutes } from "./issues/index.ts";
 import { reportAdminRoutes } from "./reports/index.ts";
 import { debugFileAdminRoutes, gameSettingsRoutes, inviteRoutes, studioSettingsRoutes } from "./settings/index.ts";
+import { signupAdminRoutes } from "./signups/index.ts";
 import { gameRoutes, keyRoutes, navRoutes, orgRoutes } from "./studio/index.ts";
 
 /**
@@ -53,7 +54,8 @@ export function adminRoutes(deps: AppDeps) {
     .route("/", retentionRoutes(deps))
     .route("/", playerRoutes(deps))
     .route("/", configAdminRoutes(deps))
-    .route("/", inviteRoutes(deps));
+    .route("/", inviteRoutes(deps))
+    .route("/", signupAdminRoutes(deps));
 }
 
 export type AdminApp = ReturnType<typeof adminRoutes>;

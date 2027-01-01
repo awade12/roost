@@ -47,6 +47,12 @@ export const PlayersIcon = () => (
     <path d="M2.5 14c.8-2.8 3-4.2 5.5-4.2s4.7 1.4 5.5 4.2" />
   </Icon>
 );
+export const SignupsIcon = () => (
+  <Icon>
+    <rect x="2" y="3.5" width="12" height="9" rx="1.2" />
+    <path d="M2.5 4.5L8 8.8l5.5-4.3" />
+  </Icon>
+);
 export const IssuesIcon = () => (
   <Icon>
     <circle cx="8" cy="8" r="5.8" />
