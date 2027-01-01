@@ -11,6 +11,7 @@ export * as issues from "./issues/index.ts";
 export * as rateLimits from "./rate-limits/index.ts";
 export * as reports from "./reports/index.ts";
 export * as settings from "./settings/index.ts";
+export * as signups from "./signups/index.ts";
 export * as storage from "./storage/index.ts";
 export * as studio from "./studio/index.ts";
 export * as symbolication from "./symbolication/index.ts";
