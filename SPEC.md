@@ -336,7 +336,33 @@ or merged: hearing about other games is its own opt-in (`otherGames`).
 - Dashboard: search, filter, mark as invited, delete, download as CSV. Viewers can read the list;
   the rest needs dev. Not available over `/v1/query` or MCP.
 
-### 9. Later
+### 9. Player data retention (v1)
+How many days a game keeps player data. Off by default; only an owner can change it, and the dashboard
+shows live counts and asks first. 32 to 3650 days: under 32 would delete AI calls the monthly spend
+cap still needs. It has its own table, not the game settings JSON, which `roost push` replaces whole.
+
+| Data | What happens |
+|---|---|
+| Events, crashes, AI call logs (ClickHouse) | Deleted |
+| Problem reports, attachments, unprocessed crashes (Postgres) | Deleted, with their files |
+| Files with no row: raw minidumps, unfinished uploads | Deleted |
+| Issues with no crash left | Deleted, with comments, labels and alert history |
+| Issues that still get crashes | Kept; title and message are taken from the newest crash |
+| Config, flags, templates, accounts, alert rules, debug symbols | Kept: not about a player |
+| Sign-ups | Kept: they have their own rules (section 8) |
+
+- Age is when the server received it, never the player's clock.
+- The worker runs every 6 hours and deletes at N−1 days, so data is gone by day N even if a run is late.
+- ClickHouse uses `ALTER TABLE … DELETE`, which rewrites the files; `DELETE FROM` only hides rows. The
+  old files leave the disk about 8 minutes after the rewrite.
+- Files go before their rows, so a failed step leaves the row to find the file by next time. Every
+  step is in small batches, safe to rerun, and limited to one game. Logs hold counts only.
+- ClickHouse's own query and text logs are off for Roost's queries: they'd keep player ids forever.
+- Flag overrides can hold player ids the team typed in. Those stay until the team removes them.
+- Backups keep deleted data until they expire (`BACKUP_KEEP_DAYS`). Worst case is N + that + 1 day.
+  See DEPLOY.md, "Retention".
+
+### 10. Later
 - Cloud saves (versioned, conflict detection).
 - Leaderboards.
 - Push notifications (Expo push service for mobile).
