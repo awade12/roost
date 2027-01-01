@@ -9,6 +9,7 @@ import { useGameSettings } from "../api/use-game-settings.ts";
 import { DebugFiles } from "../components/DebugFiles.tsx";
 import { GameApiForm } from "../components/GameApiForm.tsx";
 import { GameGeneral } from "../components/GameGeneral.tsx";
+import { PlayerDataCard } from "../components/PlayerDataCard.tsx";
 
 type Org = NonNullable<ReturnType<typeof useCurrentOrg>>;
 
@@ -39,6 +40,7 @@ function GameSettings({ org, game, openSetup }: { org: Org; game: Game; openSetu
       {/* Keyed on the saved values so the forms reset after a save elsewhere. */}
       {settings.data && <GameApiForm key={JSON.stringify(settings.data.settings)} gameId={game.id} data={settings.data} />}
       {settings.data && <LimitsForm key={JSON.stringify(settings.data.ai)} gameId={game.id} limits={settings.data.ai} isOwner={org.role === "owner"} />}
+      <PlayerDataCard gameId={game.id} />
       <DebugFiles gameId={game.id} canEdit={canEdit} />
       <p className="text-muted">
         Who gets told about crashes in this game is set under{" "}
