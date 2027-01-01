@@ -10,7 +10,7 @@ Rules: see "Changelog" in `SPEC.md`.
 ## [Unreleased]
 
 ### Added
-- **dashboard** Player data setting for each game (Settings → Games): keep it forever (the default) or delete it once it's 60, 90, 180, 365 or 730 days old. Owners only. It shows how much would be deleted for good before you confirm.
+- **dashboard** Player data setting for each game (Settings → Games and keys): keep it forever (the default) or delete it once it's 60, 90, 180, 365 or 730 days old. Owners only. It shows how much would be deleted for good before you confirm.
 - **api** `GET`/`PUT /admin/games/:gameId/player-data` read and set how many days a game keeps player data (32 to 3650, or `null` for forever), and `GET /admin/games/:gameId/player-data/preview?days=` counts what a setting would delete.
 - **worker** Every 6 hours, deletes old player data of games with a limit: events, crashes, crash dumps, problem reports with their files, and AI call logs. Age counts from when the server received it. Off until an owner sets a limit. See SPEC.md, "Player data retention".
 - **infra** `BACKUP_KEEP_DAYS` deletes backups older than that many days, after a new backup has been checked. Unset keeps them all, as before; the newest 3 complete backups always stay. `roost-backup preview-prune <days>` lists what would go. See DEPLOY.md, "Retention".

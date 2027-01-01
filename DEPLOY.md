@@ -158,7 +158,7 @@ newest 3 complete backups always stay, and nothing outside Roost's own backup na
 `BACKUP_PREFIX` is touched. If deleting fails, the log says `PRUNE FAILED` and the next night tries
 again. Don't also set an S3 lifecycle rule on the prefix: it doesn't check that newer backups work.
 
-**How long player data really lasts.** With a game set to 90 days (dashboard, Settings → Games) and
+**How long player data really lasts.** With a game set to 90 days (dashboard, Settings → Games and keys) and
 `BACKUP_KEEP_DAYS=30`:
 
 | Where | Longest |
