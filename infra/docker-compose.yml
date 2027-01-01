@@ -100,6 +100,8 @@ services:
       S3_REGION: ${S3_REGION:-us-east-1}
       BACKUP_PREFIX: ${BACKUP_PREFIX:-backups}
       BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      # Unset keeps every backup.
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-}
     depends_on:
       postgres: { condition: service_healthy }
       clickhouse: { condition: service_healthy }
