@@ -9,6 +9,7 @@ import { startSymbolication } from "./jobs/symbolicate.ts";
 const env = loadEnv();
 const { db, pool } = createDb(env.DATABASE_URL);
 const ch = createClickhouse(env);
+const files = storage.createS3Storage(env);
 const boss = new PgBoss(env.DATABASE_URL);
 boss.on("error", (err) => console.error(JSON.stringify({ msg: "pg-boss error", err: String(err) })));
 
@@ -20,8 +21,8 @@ function mailerFrom(e: Env): email.Mailer | null {
 }
 
 await boss.start();
-await registerJobs(boss, { db, ch, secret: env.AUTH_SECRET, mailer: mailerFrom(env), dashboardUrl: env.DASHBOARD_URL ?? null });
-const stopSymbolication = startSymbolication({ db, ch, storage: storage.createS3Storage(env), stackwalkBin: env.MINIDUMP_STACKWALK });
+await registerJobs(boss, { db, ch, storage: files, secret: env.AUTH_SECRET, mailer: mailerFrom(env), dashboardUrl: env.DASHBOARD_URL ?? null });
+const stopSymbolication = startSymbolication({ db, ch, storage: files, stackwalkBin: env.MINIDUMP_STACKWALK });
 console.log(JSON.stringify({ msg: "roost worker started" }));
 
 async function shutdown() {
