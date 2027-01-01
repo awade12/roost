@@ -19,7 +19,7 @@ const EnvSchema = z
     SIGNUP_ALLOWLIST: z.string().default(""),
     /** Enables the AI proxy. Without it /v1/ai/run answers 503 unavailable. */
     OPENROUTER_API_KEY: z.string().optional().transform(blank),
-    /** Public dashboard address, linked from issues sent to Linear. */
+    /** Public address of this server, linked from issues sent to Linear and from sign-up emails (/v1/signups answers 503 without it in production). */
     DASHBOARD_URL: z.string().optional().transform(blank).pipe(z.url().optional()),
     /** Built SDK packages to serve under /sdk (pnpm build:sdks). */
     SDK_DIR: z.string().default("../../dist/sdk"),

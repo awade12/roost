@@ -34,11 +34,28 @@ export function errorResponse(c: Context, code: ErrorCode, message: string) {
 
 const BY_STATUS = new Map(Object.entries(STATUS).map(([code, status]) => [status as number, code as ErrorCode]));
 
-export function onError(err: Error, c: Context) {
-  if (err instanceof AppError) return errorResponse(c, err.code, err.message);
+/** The code and message to answer with, or null for a bug or an outage. */
+function expected(err: Error): { code: ErrorCode; message: string } | null {
+  if (err instanceof AppError) return { code: err.code, message: err.message };
   // Hono's own middleware (csrf, body limit…) throws these; keep their status instead of a 500.
   const known = err instanceof HTTPException && err.status < 500 ? BY_STATUS.get(err.status) : undefined;
-  if (known) return errorResponse(c, known, err.message || "Request refused");
+  return known ? { code: known, message: err.message || "Request refused" } : null;
+}
+
+export function onError(err: Error, c: Context) {
+  const answer = expected(err);
+  if (answer) return errorResponse(c, answer.code, answer.message);
   logger.error({ err, requestId: c.get("requestId") }, "unhandled error");
+  return errorResponse(c, "internal", "Something went wrong");
+}
+
+/**
+ * For routes that handle emails or link tokens: a database error's message quotes the query's
+ * values, so only the kind of error is logged.
+ */
+export function onPrivateError(err: Error, c: Context) {
+  const answer = expected(err);
+  if (answer) return errorResponse(c, answer.code, answer.message);
+  logger.error({ err: err.name, requestId: c.get("requestId") }, "unhandled error");
   return errorResponse(c, "internal", "Something went wrong");
 }

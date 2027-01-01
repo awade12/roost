@@ -26,6 +26,8 @@ const server = serve({ fetch: createApp({
     storage: files,
     ai: { apiKey: env.OPENROUTER_API_KEY },
     linear: { dashboardUrl: env.DASHBOARD_URL },
+    // Sign-up links need a real address in production; in dev the API serves them itself.
+    signups: { publicUrl: env.DASHBOARD_URL ?? (env.NODE_ENV === "production" ? undefined : `http://localhost:${env.PORT}`) },
     sdkDir: env.SDK_DIR,
     rateLimits: postgresRateStore(db),
   }).fetch, port: env.PORT }, (info) =>

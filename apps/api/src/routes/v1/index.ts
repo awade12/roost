@@ -10,6 +10,7 @@ import { debugFileRoutes } from "./debug-files.ts";
 import { configRoutes } from "./config.ts";
 import { manageRoutes } from "./manage/index.ts";
 import { queryRoutes } from "./query/index.ts";
+import { signupLinkRoutes, signupRoutes } from "./signups/index.ts";
 
 /**
  * Public game API. ADDITIVE CHANGES ONLY: never rename, remove, or add a
@@ -27,5 +28,7 @@ export function v1Routes(deps: AppDeps) {
     .route("/", debugFileRoutes(deps))
     .route("/", configRoutes(deps))
     .route("/", manageRoutes(deps))
-    .route("/", queryRoutes(deps));
+    .route("/", queryRoutes(deps))
+    .route("/", signupRoutes(deps))
+    .route("/", signupLinkRoutes(deps));
 }

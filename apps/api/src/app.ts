@@ -25,6 +25,11 @@ export type AppDeps = {
   ai: { apiKey: string | undefined; fetch?: typeof fetch; later?: (work: Promise<void>) => void; costWaits?: readonly number[] };
   /** Linear API calls; `fetch` is injected in tests. `dashboardUrl` is linked from created Linear issues. */
   linear: { fetch?: typeof fetch; dashboardUrl: string | undefined };
+  /**
+   * Test sign-ups: the public address emailed links point at. Set by us, never read from a request,
+   * or a forged Host header could put someone else's site in our email. `later` lets tests wait for the email.
+   */
+  signups?: { publicUrl: string | undefined; later?: (work: Promise<void>) => void };
   /** Test sends to alert channels; `fetch` is injected in tests. */
   alerts?: { fetch?: typeof fetch };
   /** Where `pnpm build:sdks` put the SDK packages, served under /sdk. */
