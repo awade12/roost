@@ -38,6 +38,9 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:26.8
     restart: unless-stopped
+    # By default the server logs the text of every query, player ids included, to a file and to
+    # system.text_log, which never expires. Keep only warnings in the file and crashes in the table.
+    command: ["--", "--logger.level=warning", "--text_log.level=fatal"]
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-roost}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
